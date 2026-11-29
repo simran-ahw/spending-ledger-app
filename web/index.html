@@ -114,9 +114,22 @@ tfoot td{font-weight:600;border-top:1px solid var(--line);border-bottom:0}
 .rlist{list-style:none;padding:0;margin:10px 0 0}.rlist li{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 .rlist li:last-child{border-bottom:0}
 .tablecard{background:var(--card);border-radius:16px;padding:6px 10px;box-shadow:var(--sh)}
-details.box{border-radius:14px;background:var(--zone);padding:0 14px;margin-top:16px}
-details.box>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-details.box[open]{padding-bottom:14px}
+details.box{border-radius:14px;background:var(--zone);padding:0 14px;margin-top:16px;transition:background .25s,box-shadow .25s}
+details.box>summary{cursor:pointer;font-weight:600;min-height:48px;display:flex;align-items:center;gap:6px;list-style:none;-webkit-tap-highlight-color:transparent}
+details.box>summary::-webkit-details-marker{display:none}
+details.box>summary::after{content:"";flex:none;margin-left:auto;width:28px;height:28px;border-radius:50%;background:var(--card) no-repeat center/14px;box-shadow:0 0 0 1px var(--line),var(--sh-s);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b7cad' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");transition:transform .3s ease}
+details.box[open]>summary::after{transform:rotate(180deg)}
+details.box>summary:hover::after{box-shadow:var(--sh)}
+details.box[open]{padding-bottom:14px;background:var(--card);box-shadow:0 0 0 1px var(--line) inset}
+:root{interpolate-size:allow-keywords}
+details.box::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size .35s ease,opacity .3s ease,content-visibility .35s allow-discrete}
+details.box[open]::details-content{block-size:auto;opacity:1}
+.opt{font-size:12px;font-weight:500;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--cobi);white-space:nowrap}
+details.box[open]>summary{margin-bottom:4px}
+.collapse{display:flex;justify-content:flex-end;margin-top:8px}
+.collapse button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:99px;font-size:14px;color:var(--cobi);background:var(--soft);border:0;box-shadow:none}
+.collapse svg{width:14px;height:14px}
+@media(prefers-reduced-motion:reduce){details.box::details-content,details.box>summary::after{transition:none}}
 .steps{padding-left:1.3em;margin:6px 0 0;font-size:15px}.steps li{margin:8px 0}
 code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:13px;overflow-wrap:anywhere;box-shadow:var(--sh-s)}
 .tag.ph{background:light-dark(#e6f4ec,#173023);color:var(--ok)}
@@ -366,16 +379,18 @@ pre,.scroll{overflow-x:auto}
     <div class="chips" id="sCats"></div>
     <div class="row" style="margin-top:4px"><div><label for="sNew">Add a category</label><input id="sNew" maxlength="30"></div><div style="display:flex;align-items:end"><button type="button" id="addCat">Add</button></div></div>
     <details class="box" id="limitsBox">
-      <summary>Monthly limits per category <span class="muted" id="limSum" style="font-weight:400;margin-left:6px">Optional</span></summary>
+      <summary>Monthly limits per category <span class="opt" id="limSum">Optional</span></summary>
       <p class="muted" style="margin-top:0">Set limits only for the categories you want to work on. They power limit warnings, the weekly check-in and streaks. Leave blank for no limit. Suggestions use your last 3 months, with flexible categories trimmed by 10%.</p>
       <div id="sLims"></div>
       <button type="button" id="sugBtn" style="margin-top:10px">Fill in suggested limits</button>
+      <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
     </details>
     <details class="box" id="cardsBox">
-      <summary>Cards and payment methods <span class="muted" style="font-weight:400;margin-left:6px">Optional</span></summary>
+      <summary>Cards and payment methods <span class="opt">Optional</span></summary>
       <p class="muted" style="margin-top:0">Only needed if you want spending tracked per card; the defaults work fine otherwise. Name each card the way your bank's alerts do, e.g. "TD Visa".</p>
       <div class="chips" id="sCards"></div>
       <div class="row" style="margin-top:4px"><div><label for="sNewCard">Add a card</label><input id="sNewCard" maxlength="30"></div><div style="display:flex;align-items:end"><button type="button" id="addCard">Add</button></div></div>
+      <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
     </details>
     <button class="pri" type="submit" style="margin-top:18px">Save settings</button>
   </form>
@@ -1065,6 +1080,7 @@ $('setForm').addEventListener('submit',async e=>{
 });
 $('addCat').onclick=()=>{const v=$('sNew').value.trim();if(v&&!S.settings.cats.includes(v)){S.settings.cats.push(v);$('sNew').value='';document.activeElement.blur();renderSettings();putSettings().catch(()=>{})}};
 $('addCard').onclick=()=>{const v=$('sNewCard').value.trim();if(v&&!S.settings.cards.includes(v)){S.settings.cards.push(v);$('sNewCard').value='';document.activeElement.blur();renderSettings();putSettings().catch(()=>{})}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-collapse]');if(!b)return;const d=b.closest('details');if(!d)return;d.open=false;const sm=d.querySelector('summary');if(sm.getBoundingClientRect().top<0)sm.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});sm.focus({preventScroll:true})});
 $('sugBtn').onclick=()=>{const sug=suggestLimits();let n=0;for(const inp of $('sLims').querySelectorAll('[data-lim]'))if(sug[inp.dataset.lim]){inp.value=sug[inp.dataset.lim];n++}$('sugBtn').textContent=n?'Filled '+n+' — review, then Save settings':'Not enough history yet (needs a past month)'};
 document.querySelectorAll('[data-pie]').forEach(b=>b.onclick=()=>{S.pie=b.dataset.pie;renderOverview();renderReport()});
 $('pDay').addEventListener('change',renderOverview);
