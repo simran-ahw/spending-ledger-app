@@ -442,21 +442,33 @@ pre,.scroll{overflow-x:auto}
     </div>
     <div class="panel" style="margin-top:20px">
       <h2>Import from your old tracker</h2>
-      <p class="muted">In the old tracker, go to Budget → Copy CSV, then paste it here. Running it twice won't create duplicates.</p>
-      <textarea id="impTxt" rows="4" aria-label="CSV to import" placeholder="Date,Category,Split,Payee,Note,Card,Amount,Source"></textarea>
-      <button type="button" id="impBtn" style="margin-top:10px">Import expenses</button>
-      <p class="muted" id="impMsg" style="margin:8px 0 0"></p>
+      <p class="muted" style="margin:4px 0 0">Bring over expenses you logged in the earlier tracker.</p>
+      <details class="box" id="importBox">
+        <summary>Paste and import <span class="opt">Optional</span></summary>
+        <p class="muted" style="margin-top:0">In the old tracker, go to Budget → Copy CSV, then paste it here. Running it twice won't create duplicates.</p>
+        <textarea id="impTxt" rows="4" aria-label="CSV to import" placeholder="Date,Category,Split,Payee,Note,Card,Amount,Source"></textarea>
+        <button type="button" id="impBtn" style="margin-top:10px">Import expenses</button>
+        <p class="muted" id="impMsg" style="margin:8px 0 0"></p>
+        <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
+      </details>
     </div>
     <div class="panel" style="margin-top:20px">
       <h2>Recurring expenses</h2>
       <p class="muted">Added automatically each month on their day. Tick "Repeats every month" when you add an expense to create one.</p>
       <ul class="rlist" id="sRec"></ul>
     </div>
-    <div class="zone" style="margin-top:20px">
+    <div class="panel" style="margin-top:20px">
       <h2>Try it with sample data</h2>
-      <p>Layers about two years of made-up expenses over your own so you can see everything filled in. Nothing sample is saved.</p>
-      <button id="demoBtn" type="button">Show sample data</button>
-      <h2 style="margin-top:28px">Export</h2>
+      <p class="muted" style="margin:4px 0 0">See every chart and insight filled in before you have much data of your own.</p>
+      <details class="box" id="demoBox">
+        <summary>Sample data <span class="opt" id="demoSum">Optional</span></summary>
+        <p class="muted" style="margin-top:0">Layers about two years of made-up expenses over your own so you can see everything filled in. Nothing sample is saved, and it's hidden again when you reopen the app.</p>
+        <button id="demoBtn" type="button">Show sample data</button>
+        <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
+      </details>
+    </div>
+    <div class="zone" style="margin-top:20px">
+      <h2>Export</h2>
       <p>Copies every real entry as CSV to paste into a spreadsheet.</p>
       <button id="csvBtn" type="button">Copy CSV</button>
       <textarea id="csvOut" rows="5" hidden readonly style="margin-top:10px"></textarea>
@@ -1007,6 +1019,7 @@ function renderReport(){
 }
 function renderSettings(){
   $('demoBtn').textContent=S.demo?'Hide sample data':'Show sample data';
+  {const e=$('demoSum');e.textContent=S.demo?'Showing':'Optional';e.classList.toggle('ok',S.demo)}
   const s=S.settings;
   $('sRec').innerHTML=(s.recurring||[]).map(t=>'<li><span><b>'+esc(t.merchant||t.category)+'</b> · '+fmt(+t.amount)+' on day '+esc(t.day)+'<br><span class="muted">'+esc(t.splits?t.splits.map(x=>x.category).join(' + '):t.category)+' · '+esc(t.paidWith||'')+'</span></span><button type="button" class="link" data-stop="'+esc(t.id)+'">Stop</button></li>').join('')||'<li class="muted">None yet.</li>';
   $('pUrl').value=ingestUrl();
