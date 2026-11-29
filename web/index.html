@@ -124,6 +124,7 @@ details.box[open]{padding-bottom:14px;background:var(--card);box-shadow:0 0 0 1p
 :root{interpolate-size:allow-keywords}
 details.box::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size .35s ease,opacity .3s ease,content-visibility .35s allow-discrete}
 details.box[open]::details-content{block-size:auto;opacity:1}
+.opt.todo{background:light-dark(#fdeee6,#3a2219);color:var(--hot)}
 .opt{font-size:12px;font-weight:500;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--cobi);white-space:nowrap}
 details.box[open]>summary{margin-bottom:4px}
 .collapse{display:flex;justify-content:flex-end;margin-top:8px}
@@ -369,15 +370,24 @@ pre,.scroll{overflow-x:auto}
 <section id="v-settings" class="band" hidden><div class="wrap grid2">
   <form class="panel" id="setForm" novalidate>
     <h2>Budget</h2>
-    <div class="row">
-      <div><label for="sInc">Monthly take-home income</label><input type="number" id="sInc" min="0" step="1" inputmode="decimal"></div>
-      <div><label for="sTgt">Monthly savings target</label><input type="number" id="sTgt" min="0" step="1" inputmode="decimal"></div>
-    </div>
-    <label for="sCur">Currency</label><select id="sCur"><option>CAD</option><option>USD</option><option>EUR</option><option>GBP</option><option>INR</option><option>AUD</option></select>
-    <h3 style="margin-top:22px">Fixed categories</h3>
-    <p class="muted">Ticked ones are commitments that can't move; the rest are where the report looks for savings and what the daily chart shows.</p>
-    <div class="chips" id="sCats"></div>
-    <div class="row" style="margin-top:4px"><div><label for="sNew">Add a category</label><input id="sNew" maxlength="30"></div><div style="display:flex;align-items:end"><button type="button" id="addCat">Add</button></div></div>
+    <p class="muted" style="margin:4px 0 0">Tap a section to open it. Only income and savings target are recommended; the rest is optional.</p>
+    <details class="box" id="incomeBox">
+      <summary>Income and savings target <span class="opt" id="incSum">Recommended</span></summary>
+      <p class="muted" style="margin-top:0">Powers your daily allowance, month-end projection and savings insights.</p>
+      <div class="row">
+        <div><label for="sInc">Monthly take-home income</label><input type="number" id="sInc" min="0" step="1" inputmode="decimal"></div>
+        <div><label for="sTgt">Monthly savings target</label><input type="number" id="sTgt" min="0" step="1" inputmode="decimal"></div>
+      </div>
+      <label for="sCur">Currency</label><select id="sCur"><option>CAD</option><option>USD</option><option>EUR</option><option>GBP</option><option>INR</option><option>AUD</option></select>
+      <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
+    </details>
+    <details class="box" id="catsBox">
+      <summary>Categories <span class="opt">Optional</span></summary>
+      <p class="muted" style="margin-top:0">Fixed categories are commitments that can't move, like rent; the rest are where the report looks for savings and what the daily chart shows.</p>
+      <div class="chips" id="sCats"></div>
+      <div class="row" style="margin-top:4px"><div><label for="sNew">Add a category</label><input id="sNew" maxlength="30"></div><div style="display:flex;align-items:end"><button type="button" id="addCat">Add</button></div></div>
+      <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
+    </details>
     <details class="box" id="limitsBox">
       <summary>Monthly limits per category <span class="opt" id="limSum">Optional</span></summary>
       <p class="muted" style="margin-top:0">Set limits only for the categories you want to work on. They power limit warnings, the weekly check-in and streaks. Leave blank for no limit. Suggestions use your last 3 months, with flexible categories trimmed by 10%.</p>
@@ -1000,6 +1010,7 @@ function renderSettings(){
   $('sInc').value=s.income||'';$('sTgt').value=s.target||'';$('sCur').value=s.currency||'CAD';
   $('sCats').innerHTML=s.cats.map(c=>'<label class="chip"><input type="checkbox" value="'+esc(c)+'"'+((s.mandatory||[]).includes(c)?' checked':'')+'>'+esc(c)+'</label>').join('');
   {const n=Object.values(S.settings.limits||{}).filter(v=>+v>0).length;$('limSum').textContent=n?n+' set':'Optional'}
+  {const inc=+S.settings.income||0,t=+S.settings.target||0,e=$('incSum');e.textContent=inc?fmt(inc).replace(/\.00$/,'')+(t?' · '+fmt(t).replace(/\.00$/,'')+' target':''):'Not set';e.classList.toggle('todo',!inc)}
   {const lims=S.settings.limits||{},sug=suggestLimits();$('sLims').innerHTML='<div class="row">'+cats().map(c=>'<div><label for="lim-'+esc(c.replace(/[^A-Za-z0-9]/g,'_'))+'">'+esc(c)+(isFixed(c)?' <span class="tag fix">fixed</span>':'')+'</label><input type="number" min="0" step="10" inputmode="decimal" data-lim="'+esc(c)+'" id="lim-'+esc(c.replace(/[^A-Za-z0-9]/g,'_'))+'" value="'+(+lims[c]>0?+lims[c]:'')+'" placeholder="'+(sug[c]?'Suggested '+sug[c]:'No limit')+'"></div>').join('')+'</div>'}
   $('sCards').innerHTML=s.cards.map(c=>'<span class="chip">'+esc(c)+'<button type="button" data-rmcard="'+esc(c)+'" aria-label="Remove '+esc(c)+'">✕</button></span>').join('');
 }
