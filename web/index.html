@@ -160,6 +160,12 @@ body.gated>header,body.gated>main,body.gated #status{display:none}
 .urlrow input{font-family:ui-monospace,Menlo,monospace;font-size:13px}
 .log li{display:block}.log li b{font-weight:500}
 @media(max-width:600px){.streak{grid-template-columns:auto minmax(0,1fr)}.streak .days{grid-column:1/-1}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;z-index:60;display:flex;align-items:center;gap:14px;width:min(92vw,440px);background:var(--ink);color:var(--bg);padding:14px 16px 14px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15px;transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast .tick{width:26px;height:26px;border-radius:50%;background:var(--ok);display:grid;place-items:center;flex:none;color:#fff;font-weight:700}
+.toast b{font-weight:600}.toast #toastTxt{flex:1;min-width:0}
+.toast button{background:none;border:0;box-shadow:none;color:inherit;opacity:.8;min-height:32px;padding:4px 6px;text-decoration:underline}
+@media(max-width:760px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
 [hidden]{display:none!important}
 pre,.scroll{overflow-x:auto}
 @media(max-width:760px){
@@ -209,6 +215,7 @@ pre,.scroll{overflow-x:auto}
 </div></header>
 
 <div style="padding:4px max(5vw,16px) 0"><div id="status" class="wrap"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="tick" aria-hidden="true">✓</span><span id="toastTxt"></span><button type="button" id="toastBtn">View</button></div>
 
 <main>
 <!-- OVERVIEW -->
@@ -461,6 +468,8 @@ const sumBy=(list,f)=>list.reduce((a,i)=>a+(f(i)?+i.amount||0:0),0);
 const inYM=ym=>all().filter(i=>i.date&&i.date.startsWith(ym));
 const catTotals=ym=>{const o={};for(const i of inYM(ym))for(const p of parts(i))o[p.category]=(o[p.category]||0)+(+p.amount||0);return o};
 const payTotals=ym=>{const o={};for(const i of inYM(ym)){const k=i.paidWith||'Not set';o[k]=(o[k]||0)+(+i.amount||0)}return o};
+let toastTimer;function toast(html,view){const t=$('toast');$('toastTxt').innerHTML=html;$('toastBtn').hidden=!view;$('toastBtn').onclick=()=>{t.classList.remove('show');if(view)view()};t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),5000)}
+const longD=ds=>new Date(ds+'T12:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:ds.slice(0,4)===TODAY.slice(0,4)?undefined:'numeric'});
 let stTimer;const status=(msg,ms)=>{clearTimeout(stTimer);$('status').innerHTML=msg?'<p class="note">'+esc(msg)+'</p>':'';if(msg&&ms)stTimer=setTimeout(()=>status(''),ms)};
 
 /* ---------- backend (Supabase) ---------- */
@@ -946,7 +955,7 @@ function renderSearch(){
   $('daily').innerHTML=Object.keys(byDay).sort().reverse().map(d=>'<div class="day"><h3><span>'+esc(new Date(d+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric',year:per==='ALL'||per[0]==='Y'?'numeric':undefined}))+'</span><span class="num">'+fmt(sumBy(byDay[d],()=>1))+'</span></h3><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Payee</th><th>Card</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+byDay[d].map(i=>rowHTML(i,true,'card')).join('')+'</tbody></table></div></div>').join('')||'<p class="muted">Nothing matches.</p>';
 }
 function renderReport(){
-  const m=$('rSel').value||lastYM;$('rSel').innerHTML=opts(monthsWithData(),m,mLabel);
+  const m=$('rSel').value||thisYM;$('rSel').innerHTML=opts(monthsWithData(),m,mLabel);
   const I=insights(m);
   $('rTitle').textContent=mLabel(m)+': '+fmt(I.total)+' spent';
   meters(catTotals(m),$('rMeters'),'No expenses this month.',I.spike&&I.spike.d>0?I.spike.c:null,true);
@@ -1018,8 +1027,9 @@ $('form').addEventListener('submit',async e=>{
       const t={id:'t'+Date.now().toString(36),merchant:base.merchant,note:base.note,amount:amt,category,splits,paidWith:base.paidWith,day:+base.date.slice(8),start:base.date.slice(0,7),skip:[]};
       S.settings.recurring=(S.settings.recurring||[]).concat(t);
       const it={...base,id:recId(t,t.start),recurId:t.id,source:'recurring'};await putItem(it);await putSettings();runRecurring();
-      status('Saved. It will be added again each month on day '+t.day+'. '+limitWarnings([it]),8000);
-    }else{const it={...base,id:old?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),recurId:old?.recurId||null,source:$('form').dataset.src||old?.source||'manual'};await putItem(it);const w=limitWarnings([it]);if(w)status('⚠ '+w,9000)}
+      toast('<b>Saved</b> '+esc(fmt(it.amount))+' to '+esc(catOf(it))+' on '+esc(longD(it.date))+' — repeats monthly on day '+t.day+'.',()=>{location.hash='ledger'});
+      {const w=limitWarnings([it]);if(w)status('⚠ '+w,9000)}
+    }else{const it={...base,id:old?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),recurId:old?.recurId||null,source:$('form').dataset.src||old?.source||'manual'};await putItem(it);toast('<b>'+(old?'Updated':'Saved')+'</b> '+esc(fmt(it.amount))+' to '+esc(catOf(it))+' on '+esc(longD(it.date))+'.',()=>{location.hash='ledger'});const w=limitWarnings([it]);if(w)status('⚠ '+w,9000)}
     resetForm();
   }catch(err){console.error('save',err);$('formErr').textContent='That entry didn’t save'+(err&&err.message?' ('+err.message+')':'')+'. Please try again.'}
   $('saveBtn').disabled=false;
@@ -1060,7 +1070,7 @@ $('csvBtn').onclick=async()=>{
   try{await navigator.clipboard.writeText(csv);$('csvBtn').textContent='Copied '+S.items.length+' rows'}catch{$('csvOut').hidden=false;$('csvOut').value=csv;$('csvOut').select()}
 };
 $('copyR').onclick=async()=>{
-  const m=$('rSel').value||lastYM,box=document.createElement('div');box.innerHTML=$('rIns').innerHTML;
+  const m=$('rSel').value||thisYM,box=document.createElement('div');box.innerHTML=$('rIns').innerHTML;
   const lines=[mLabel(m)+' expense report — total '+fmt(insights(m).total),''];
   for(const sec of box.querySelectorAll('.insight')){lines.push(sec.querySelector('h3').textContent);for(const li of sec.querySelectorAll('li'))lines.push('• '+li.textContent);lines.push('')}
   lines.push('By card:');for(const [k,v] of Object.entries(payTotals(m)).sort((a,b)=>b[1]-a[1]))lines.push('• '+k+': '+fmt(v));lines.push('');
@@ -1070,7 +1080,7 @@ $('copyR').onclick=async()=>{
 };
 $('askBtn').onclick=async()=>{
   const out=$('askOut');if(!sample){out.innerHTML='<li class="muted">Claude isn’t available right now.</li>';return}
-  const m=$('rSel').value||lastYM,I=insights(m),s=eff();
+  const m=$('rSel').value||thisYM,I=insights(m),s=eff();
   const hist=[0,1,2,3].map(k=>shiftYM(m,-k)).concat([I.ly]).map(p=>p+': '+JSON.stringify(Object.fromEntries(Object.entries(catTotals(p)).map(([k,v])=>[k,Math.round(v)])))).join('\n');
   const pays=JSON.stringify(Object.fromEntries(Object.entries(payTotals(m)).map(([k,v])=>[k,Math.round(v)])));
   const facts=`Category spending totals (${s.currency}) by month:\n${hist}\nSpending by card in ${m}: ${pays}\nMonthly income: ${s.income||'unknown'}; savings target: ${s.target||'unknown'}. Fixed categories that cannot move: ${(s.mandatory||[]).join(', ')}. Monthly category limits: ${JSON.stringify(s.limits||{})}.\nFocus on ${mLabel(m)}.`;
@@ -1079,7 +1089,7 @@ $('askBtn').onclick=async()=>{
   catch(e){out.innerHTML='<li class="muted">'+esc(aiMsg(e)||'Couldn’t get insights this time.')+'</li>'}
   $('askBtn').disabled=false;
 };
-function route(){const V=['overview','add','ledger','report','settings'],v=(location.hash||'#overview').slice(1);const ok=V.includes(v)?v:'overview';for(const k of V)$('v-'+k).hidden=k!==ok;for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok);if(ok==='overview')requestAnimationFrame(()=>{drawDaily();drawAllow()})}
+function route(){const V=['overview','add','ledger','report','settings'],v=(location.hash||'#overview').slice(1);const ok=V.includes(v)?v:'overview';for(const k of V)$('v-'+k).hidden=k!==ok;for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok);if(ok==='overview')requestAnimationFrame(()=>{drawDaily();drawAllow()});if(ok==='report'){$('rSel').value=thisYM;$('askOut').innerHTML='';renderReport()}}
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
 $('fDate').value=TODAY;$('pDay').value=TODAY;$('title').textContent='Spending ledger '+TODAY.slice(0,4);
 route();render();connect();
