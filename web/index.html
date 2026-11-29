@@ -365,10 +365,12 @@ pre,.scroll{overflow-x:auto}
     <p class="muted">Ticked ones are commitments that can't move; the rest are where the report looks for savings and what the daily chart shows.</p>
     <div class="chips" id="sCats"></div>
     <div class="row" style="margin-top:4px"><div><label for="sNew">Add a category</label><input id="sNew" maxlength="30"></div><div style="display:flex;align-items:end"><button type="button" id="addCat">Add</button></div></div>
-    <h3 style="margin-top:22px">Monthly limits per category</h3>
-    <p class="muted">Leave blank for no limit. Suggestions use your last 3 months, with flexible categories trimmed by 10%.</p>
-    <div id="sLims"></div>
-    <button type="button" id="sugBtn" style="margin-top:10px">Fill in suggested limits</button>
+    <details class="box" id="limitsBox">
+      <summary>Monthly limits per category <span class="muted" id="limSum" style="font-weight:400;margin-left:6px">Optional</span></summary>
+      <p class="muted" style="margin-top:0">Set limits only for the categories you want to work on. They power limit warnings, the weekly check-in and streaks. Leave blank for no limit. Suggestions use your last 3 months, with flexible categories trimmed by 10%.</p>
+      <div id="sLims"></div>
+      <button type="button" id="sugBtn" style="margin-top:10px">Fill in suggested limits</button>
+    </details>
     <details class="box" id="cardsBox">
       <summary>Cards and payment methods <span class="muted" style="font-weight:400;margin-left:6px">Optional</span></summary>
       <p class="muted" style="margin-top:0">Only needed if you want spending tracked per card; the defaults work fine otherwise. Name each card the way your bank's alerts do, e.g. "TD Visa".</p>
@@ -982,6 +984,7 @@ function renderSettings(){
   if(document.activeElement&&$('setForm').contains(document.activeElement))return;
   $('sInc').value=s.income||'';$('sTgt').value=s.target||'';$('sCur').value=s.currency||'CAD';
   $('sCats').innerHTML=s.cats.map(c=>'<label class="chip"><input type="checkbox" value="'+esc(c)+'"'+((s.mandatory||[]).includes(c)?' checked':'')+'>'+esc(c)+'</label>').join('');
+  {const n=Object.values(S.settings.limits||{}).filter(v=>+v>0).length;$('limSum').textContent=n?n+' set':'Optional'}
   {const lims=S.settings.limits||{},sug=suggestLimits();$('sLims').innerHTML='<div class="row">'+cats().map(c=>'<div><label for="lim-'+esc(c.replace(/[^A-Za-z0-9]/g,'_'))+'">'+esc(c)+(isFixed(c)?' <span class="tag fix">fixed</span>':'')+'</label><input type="number" min="0" step="10" inputmode="decimal" data-lim="'+esc(c)+'" id="lim-'+esc(c.replace(/[^A-Za-z0-9]/g,'_'))+'" value="'+(+lims[c]>0?+lims[c]:'')+'" placeholder="'+(sug[c]?'Suggested '+sug[c]:'No limit')+'"></div>').join('')+'</div>'}
   $('sCards').innerHTML=s.cards.map(c=>'<span class="chip">'+esc(c)+'<button type="button" data-rmcard="'+esc(c)+'" aria-label="Remove '+esc(c)+'">✕</button></span>').join('');
 }
