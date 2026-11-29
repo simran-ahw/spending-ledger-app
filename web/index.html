@@ -224,7 +224,7 @@ pre,.scroll{overflow-x:auto}
     <a href="#add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add</a>
     <a href="#ledger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h16"/></svg>Ledger</a>
     <a href="#report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Report</a>
-    <a href="#settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Budget</a>
+    <a href="#settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</a>
   </nav>
 </div></header>
 
@@ -757,7 +757,7 @@ function insightHTML(ym){
   else if(!I.up.length)h+='<li>Every category is at or below '+mLabel(I.ly)+'. Total: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+'.</li>';
   else{h+=I.up.slice(0,4).map(x=>'<li><b>'+esc(x.c)+'</b>: '+fmt(x.v)+' vs '+fmt(x.o)+' in '+mLabel(I.ly)+' (+'+fmt(x.v-x.o)+')</li>').join('');h+='<li>Overall: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+' a year ago.</li>'}
   h+='</ul></div><div class="insight"><h3>3. Savings target</h3><ul class="ins">';
-  if(!I.income)h+='<li>Add your monthly income and target under Budget to see this.</li>';
+  if(!I.income)h+='<li>Add your monthly income and target in Settings to see this.</li>';
   else{const gap=I.saved-I.target;h+='<li>Income '+fmt(I.income)+' − spending '+fmt(I.total)+' = <b>'+fmt(I.saved)+' saved</b>.</li>';
     h+=I.target?(gap>=0?'<li style="color:var(--ok)"><b>Over target by '+fmt(gap)+'</b> (target '+fmt(I.target)+').</li>':'<li style="color:var(--hot)"><b>Under target by '+fmt(-gap)+'</b> (target '+fmt(I.target)+').</li>'):'<li>No savings target set yet.</li>'}
   const cut=I.flex.slice(0,3).map(x=>({...x,save:x.v*.15})),cutSum=cut.reduce((a,b)=>a+b.save,0);
@@ -767,7 +767,7 @@ function insightHTML(ym){
   if(cut.length){const gap=I.target-I.saved;h+='<li>Together that’s about <b>'+fmt(cutSum)+'/month</b>'+(I.income&&I.target&&gap>0?(cutSum>=gap?', enough to close this month’s '+fmt(gap)+' gap.':', covering '+Math.round(cutSum/gap*100)+'% of the '+fmt(gap)+' gap.'):'.')+'</li>'}
   h+='</ul></div><div class="insight"><h3>5. Category limits</h3><ul class="ins">';
   const lims=eff().limits||{},lk=Object.keys(lims).filter(c=>+lims[c]>0);
-  if(!lk.length)h+='<li>No limits set. Add monthly limits under Budget — “Fill in suggested limits” starts you from your own averages.</li>';
+  if(!lk.length)h+='<li>No limits set. Add monthly limits in Settings — “Fill in suggested limits” starts you from your own averages.</li>';
   else{const over=lk.filter(c=>(I.cur[c]||0)>+lims[c]),near=lk.filter(c=>{const r=(I.cur[c]||0)/+lims[c];return r>=.8&&r<=1});
     h+=over.length?over.map(c=>'<li class="bad"><b>'+esc(c)+'</b> went '+fmt(I.cur[c]-lims[c])+' over its '+fmt(+lims[c])+' limit.</li>').join(''):'<li class="ok">Every category stayed within its limit.</li>';
     if(near.length)h+='<li>Close to the limit: '+near.map(c=>esc(c)+' ('+Math.round(I.cur[c]/lims[c]*100)+'%)').join(', ')+'.</li>';
@@ -882,7 +882,7 @@ function renderOverview(){
   const top=Object.entries(yc).sort((a,b)=>b[1]-a[1])[0];
   $('ySum').innerHTML=yItems.length?'<div class="big">'+fmt(yt)+'</div><p style="margin:0">'+yItems.length+' expense'+(yItems.length>1?'s':'')+' on '+esc(shortD(yd))+(top?' · most on <b>'+esc(top[0])+'</b> ('+fmt(top[1])+')':'')+'.</p>'+(hasInc&&B.daily>0?'<p class="'+(yflex>B.daily?'bad':'ok')+'" style="margin:6px 0 0">'+(yflex>B.daily?'Flexible spending was '+fmt(yflex-B.daily)+' over':'Flexible spending was '+fmt(B.daily-yflex)+' under')+' your daily allowance of '+fmt(B.daily)+'.</p>':''):'<div class="big">'+fmt(0)+'</div><p class="muted" style="margin:0">Nothing recorded for '+esc(shortD(yd))+'. If you spent something, add it or check your phone alerts.</p>';
   // projection
-  if(!hasInc)$('proj').innerHTML='<p class="muted">Add your monthly income and savings target under Budget to see where this month is heading.</p>';
+  if(!hasInc)$('proj').innerHTML='<p class="muted">Add your monthly income and savings target in Settings to see where this month is heading.</p>';
   else{const gap=B.projSaved-B.target;
     $('proj').innerHTML='<div class="big '+(gap>=0?'ok':'bad')+'">On pace to save '+fmt(B.projSaved)+'</div><p style="margin:0">'+(B.target?(gap>=0?fmt(gap)+' above':fmt(-gap)+' short of')+' your '+fmt(B.target)+' target. ':'')+'Projected spending '+fmt(B.projected)+' (fixed '+fmt(B.fixedExp)+' + flexible '+fmt(B.projFlex)+').</p>'+(B.perDay!==null?'<p class="muted" style="margin:6px 0 0">'+(B.perDay>0?'To hit the target, keep flexible spending under <b>'+fmt(B.perDay)+'/day</b> for the remaining '+B.left+' day'+(B.left>1?'s':'')+'.':'Flexible spending has already used this month’s budget — every dollar from here comes out of savings.')+(B.elapsed<6?' Early in the month this is a rough estimate.':'')+'</p>':'')}
   // pies
@@ -916,7 +916,7 @@ function drawAllow(){
 }
 function renderWeekly(){
   const lims=eff().limits||{},list=cats().filter(c=>+lims[c]>0&&!isFixed(c));
-  if(!list.length){$('wSub').textContent='Set monthly limits for flexible categories under Budget, and each week you’ll see whether you stayed on track and how long your streak is.';$('wBody').innerHTML='';return}
+  if(!list.length){$('wSub').textContent='Set monthly limits for flexible categories in Settings, and each week you’ll see whether you stayed on track and how long your streak is.';$('wBody').innerHTML='';return}
   const dm=dayCatMap(),cw=mondayOf(TODAY),lw=addDays(cw,-7),first=all().reduce((m,i)=>i.date&&i.date<m?i.date:m,TODAY),fw=mondayOf(first);
   const spend=(c,ws)=>{let v=0;for(let k=0;k<7;k++)v+=(dm[addDays(ws,k)]||{})[c]||0;return v};
   const allow=(c,ws)=>{let v=0;for(let k=0;k<7;k++){const d=addDays(ws,k);v+=(+lims[c])/dim(d.slice(0,7))}return v};
@@ -948,7 +948,7 @@ function render(){
   const fc=$('fCat').value;$('fCat').innerHTML=opts(cats(),fc||'Groceries');
   const fp=$('fPay').value;$('fPay').innerHTML=opts(cards(),fp||cards()[0]);
   for(const sel of $('splits').querySelectorAll('select')){const v=sel.value;sel.innerHTML=opts(cats(),v)}
-  $('mHead').textContent=mLabel(thisYM)+' vs your limits';$('mSub').textContent=Object.keys(eff().limits||{}).length?'Bars fill toward each category’s monthly limit: amber from 80%, orange when over.':'No limits set yet — add them under Budget to track each category.';
+  $('mHead').textContent=mLabel(thisYM)+' vs your limits';$('mSub').textContent=Object.keys(eff().limits||{}).length?'Bars fill toward each category’s monthly limit: amber from 80%, orange when over.':'No limits set yet — add them in Settings to track each category.';
   limitMeters(thisYM,$('mMeters'));
   $('recent').innerHTML=items.slice().sort((a,b)=>(b.date+(b.created||0)).localeCompare(a.date+(a.created||0))).slice(0,8).map(i=>rowHTML(i,true)).join('')||'<tr><td colspan="5" class="muted">No entries yet.</td></tr>';
   renderOverview();renderLedger();renderReport();renderSettings();

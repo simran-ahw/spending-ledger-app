@@ -81,9 +81,9 @@ Supabase → **SQL Editor** → run the two `vault.create_secret` lines from `se
 
 ### 7. On your phone
 1. Open the app's address in **Chrome**, sign in with Google, tap **Install app** (or ⋮ → *Install app*).
-2. **Budget → Notifications → Turn on notifications**. A test notification should arrive.
-3. **Budget → Connect your phone**: copy your private link and follow the MacroDroid steps shown there.
-4. **Budget → Import from your old tracker**: paste the CSV from the old tracker's *Copy CSV* button.
+2. **Settings → Notifications → Turn on notifications**. A test notification should arrive.
+3. **Settings → Connect your phone**: copy your private link and follow the MacroDroid steps shown there.
+4. **Settings → Import from your old tracker**: paste the CSV from the old tracker's *Copy CSV* button.
 
 ---
 
@@ -103,8 +103,8 @@ A user counts as active on a day when they open the app (the same record that dr
 
 ## Troubleshooting
 - **Sign-in returns to the sign-in screen:** check step 6.4 (Site URL / Redirect URLs) and that you're a test user.
-- **No notifications:** Budget → Notifications should say they're on. On Android, also allow notifications for Chrome / the installed app in system settings.
-- **Phone purchases don't appear:** Budget → *Recently received* shows what arrived. Nothing there → check the MacroDroid macro and its notification access. "Not a purchase" → the alert wasn't a spend (codes, deposits and refunds are skipped).
+- **No notifications:** Settings → Notifications should say they're on. On Android, also allow notifications for Chrome / the installed app in system settings.
+- **Phone purchases don't appear:** Settings → *Recently received* shows what arrived. Nothing there → check the MacroDroid macro and its notification access. "Not a purchase" → the alert wasn't a spend (codes, deposits and refunds are skipped).
 - **No evening summary:** check step 5, then Supabase → Integrations → Cron → job history.
 
 ## Develop locally
