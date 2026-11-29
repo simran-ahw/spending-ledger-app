@@ -1021,7 +1021,7 @@ $('form').addEventListener('submit',async e=>{
       status('Saved. It will be added again each month on day '+t.day+'. '+limitWarnings([it]),8000);
     }else{const it={...base,id:old?.id||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),recurId:old?.recurId||null,source:$('form').dataset.src||old?.source||'manual'};await putItem(it);const w=limitWarnings([it]);if(w)status('⚠ '+w,9000)}
     resetForm();
-  }catch(err){$('formErr').textContent=err&&err.code==='quota_exceeded'?'Storage is full — export and delete old entries.':'That entry didn’t save. Please try again.'}
+  }catch(err){console.error('save',err);$('formErr').textContent='That entry didn’t save'+(err&&err.message?' ('+err.message+')':'')+'. Please try again.'}
   $('saveBtn').disabled=false;
 });
 $('cancelEdit').onclick=resetForm;
