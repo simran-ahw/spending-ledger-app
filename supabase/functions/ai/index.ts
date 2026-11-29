@@ -1,5 +1,5 @@
 // Claude features for the signed-in user: read a receipt, read pasted alerts, coaching tips.
-import { claude, cors, json, userFrom, countAiCall, AI_DAILY_CAP, loadUser, pushTo } from '../_shared/server.ts';
+import { claude, cors, json, userFrom, countAiCall, AI_DAILY_CAP, loadUser, pushTo, errorCode } from '../_shared/server.ts';
 import { saveAlerts } from '../_shared/alerts.ts';
 import { localNow } from '../_shared/logic.js';
 
@@ -44,9 +44,9 @@ Deno.serve(async (req) => {
 
     return json({ error: 'unknown_task' }, 400);
   } catch (e) {
-    console.error(e);
-    const status = (e as { status?: number }).status;
-    return json({ error: status === 429 ? 'busy' : 'failed' }, status === 429 ? 429 : 500);
+    console.error('ai task failed', body?.task, e);
+    const { code, detail } = errorCode(e);
+    return json({ error: code, detail }, code === 'busy' ? 429 : 500);
   }
 });
 

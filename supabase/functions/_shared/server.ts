@@ -24,7 +24,7 @@ export const AI_DAILY_CAP = +(env('AI_DAILY_CAP') || 150);
 
 export const cors = {
   'Access-Control-Allow-Origin': env('APP_ORIGIN') || '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage, x-region',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 export const json = (body: unknown, status = 200) =>
@@ -37,6 +37,21 @@ export async function userFrom(req: Request) {
   const c = createClient(SUPABASE_URL, PUBLISHABLE_KEY, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data, error } = await c.auth.getUser();
   return error ? null : data.user;
+}
+
+/** Turn a failure into a code the app can explain (no secrets in the detail). */
+export function errorCode(e: unknown) {
+  const err = e as { status?: number; message?: string };
+  const msg = String(err?.message || e || '');
+  if (msg.startsWith('claude ')) {
+    if (err.status === 401 || err.status === 403) return { code: 'ai_key', detail: 'Claude rejected the API key' };
+    if (/credit|billing|balance/i.test(msg)) return { code: 'ai_credit', detail: 'Claude account has no credit' };
+    if (err.status === 404 || /model/i.test(msg) && err.status === 400) return { code: 'ai_model', detail: msg.slice(0, 200) };
+    if (err.status === 429 || err.status === 529 || (err.status ?? 0) >= 500) return { code: 'busy', detail: msg.slice(0, 120) };
+    return { code: 'ai_error', detail: msg.replace(/sk-ant-[\w-]+/g, '[key]').slice(0, 240) };
+  }
+  if (/no JSON/i.test(msg)) return { code: 'ai_unreadable', detail: 'Claude’s answer could not be read' };
+  return { code: 'failed', detail: msg.slice(0, 240) };
 }
 
 export async function countAiCall(userId: string) {

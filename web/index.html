@@ -479,7 +479,10 @@ async function delItem(id){const {error}=await sb.from('expenses').delete().eq('
 async function putSettings(){const {error}=await sb.from('settings').upsert({user_id:uid,data:S.settings,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error;cacheSave();render()}
 async function ai(task,body){
   const {data,error}=await sb.functions.invoke('ai',{body:{task,...body}});
-  if(error){let code='failed';try{const j=await error.context.json();code=j.error||code}catch{}throw {code}}
+  if(error){let code='failed',detail='';
+    if(error.name==='FunctionsFetchError'||error.name==='FunctionsRelayError'){code='network';detail=String(error.context&&error.context.message||error.message||'')}
+    else{try{const j=await error.context.json();code=j.error||code;detail=j.detail||''}catch{try{detail='HTTP '+error.context.status}catch{}}}
+    console.error('ai',task,code,detail);throw {code,detail}}
   return data;
 }
 function showGate(kind,msg){document.body.classList.add('gated');$('gate').hidden=false;$('gateSetup').hidden=kind!=='setup';$('gateSignin').hidden=kind!=='signin';$('gateMsg').textContent=msg||''}
@@ -550,7 +553,11 @@ async function afterLoad(){await recordOpen();await runRecurring();loadIngestLog
 
 /* ---------- alerts: paste ---------- */
 const sumMsg=r=>(r.added?'Added '+r.added+' purchase'+(r.added>1?'s':''):'No new purchases')+(r.dupes?' · '+r.dupes+' already in your ledger':'')+(r.skipped?' · '+r.skipped+' non-purchase alert'+(r.skipped>1?'s':'')+' skipped':'')+'.';
-const aiMsg=e=>e&&e.code==='daily_cap'?'You’ve reached today’s limit for Claude reading. Try again tomorrow.':e&&e.code==='busy'?'Busy right now — try again in a minute.':e&&e.code==='signed_out'?'Your sign-in expired. Reopen the app.':null;
+const AI_MSG={daily_cap:'You’ve reached today’s limit for Claude reading. Try again tomorrow.',busy:'Claude is busy right now — try again in a minute.',signed_out:'Your sign-in expired. Close and reopen the app.',
+  ai_key:'Claude rejected the API key. Check the ANTHROPIC_API_KEY secret in GitHub, then re-run the Supabase deploy.',ai_credit:'Your Claude API account is out of credit. Add credit at platform.claude.com → Billing, then try again.',
+  ai_model:'The Claude model name isn’t available to this API key.',ai_unreadable:'Claude couldn’t read that clearly. Try a sharper photo with the total visible.',bad_image:'That image is too large or unreadable — try a smaller photo or a screenshot.',
+  network:'Couldn’t reach the server. Check your internet connection and try again.'};
+const aiMsg=e=>{if(!e||!e.code)return null;const m=AI_MSG[e.code];if(m)return m;return 'Something went wrong ('+e.code+(e.detail?': '+e.detail:'')+').'};
 $('pasteBtn').onclick=async()=>{
   const msg=$('pasteMsg'),raw=$('pasteTxt').value.trim();msg.hidden=false;
   if(!raw){msg.textContent='Paste at least one alert first.';return}
@@ -676,7 +683,7 @@ async function readReceipt(file){
     if(sp.length>1){const main=sp.slice().sort((a,b)=>b.amount-a.amount)[0];$('fCat').value=main.category;showSplit(true,sp.map(x=>({category:x.category,amount:r2(x.amount).toFixed(2)})))}else showSplit(false);
     $('form').dataset.src='receipt';
     msg.textContent='Filled in from the receipt'+(sp.length>1?' and split across '+sp.length+' categories':'')+'. Check it, then save.'+(j.card&&!hit?' Card on receipt: '+String(j.card).slice(0,30)+'.':'');
-  }catch(e){msg.textContent=aiMsg(e)||'Couldn’t read that receipt clearly. Please enter the details by hand.'}
+  }catch(e){console.error('receipt',e);msg.textContent=aiMsg(e)||(e&&e.message?'Couldn’t open that image ('+e.message+'). Try a JPG or PNG photo or screenshot.':'Couldn’t read that receipt. Please enter the details by hand.')}
 }
 
 /* ---------- insights ---------- */
