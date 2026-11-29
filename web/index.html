@@ -124,8 +124,9 @@ details.box[open]{padding-bottom:14px;background:var(--card);box-shadow:0 0 0 1p
 :root{interpolate-size:allow-keywords}
 details.box::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size .35s ease,opacity .3s ease,content-visibility .35s allow-discrete}
 details.box[open]::details-content{block-size:auto;opacity:1}
+.opt.ok{background:light-dark(#e6f4ec,#173023);color:var(--ok)}
 .opt.todo{background:light-dark(#fdeee6,#3a2219);color:var(--hot)}
-.opt{font-size:12px;font-weight:500;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--cobi);white-space:nowrap}
+.opt{flex:none;font-size:12px;font-weight:500;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--cobi);white-space:nowrap}
 details.box[open]>summary{margin-bottom:4px}
 .collapse{display:flex;justify-content:flex-end;margin-top:8px}
 .collapse button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:99px;font-size:14px;color:var(--cobi);background:var(--soft);border:0;box-shadow:none}
@@ -419,21 +420,25 @@ pre,.scroll{overflow-x:auto}
     </div>
     <div class="panel" style="margin-top:20px" id="phonePanel">
       <h2>Connect your phone</h2>
-      <p class="muted">Each bank or card notification on your Android phone is sent here the moment it arrives. Claude logs the purchase and you get a notification.</p>
-      <label for="pUrl">Your private phone link</label>
-      <div class="urlrow"><input id="pUrl" readonly><button type="button" id="pCopy">Copy</button></div>
-      <p class="muted" style="margin:6px 0 0">Anyone with this link can add expenses to your ledger — keep it to yourself. <button type="button" class="link" id="pNew" style="padding:0">Make a new link</button></p>
-      <details class="box"><summary>Set up MacroDroid (about 5 minutes)</summary>
-        <ol class="steps">
-          <li>In each bank or card app, turn on <b>purchase alerts</b> (minimum $0 if there's an option).</li>
-          <li>Install <b>MacroDroid</b> from the Play Store and give it <b>notification access</b> when asked. Turn off battery optimisation for it.</li>
-          <li>Add a macro. <b>Trigger:</b> Device Events → Notification → Notification Received → choose your bank and card apps.</li>
-          <li><b>Action:</b> Web Interactions → HTTP Request. Method <b>POST</b>, URL = your phone link above, content type <b>text/plain</b>. For the body, use the <b>…</b> button to insert the <b>app name</b>, the <b>notification title</b> and the <b>notification text</b>, separated by spaces.</li>
-          <li>Save the macro. Your next purchase alert should appear in the app within seconds.</li>
-        </ol>
+      <p class="muted" style="margin:4px 0 0">Each bank or card notification on your Android phone is sent here the moment it arrives. Claude logs the purchase and you get a notification.</p>
+      <details class="box" id="phoneBox">
+        <summary>Link, setup and alerts <span class="opt" id="phoneSum">Optional</span></summary>
+        <label for="pUrl">Your private phone link</label>
+        <div class="urlrow"><input id="pUrl" readonly><button type="button" id="pCopy">Copy</button></div>
+        <p class="muted" style="margin:6px 0 0">Anyone with this link can add expenses to your ledger — keep it to yourself. <button type="button" class="link" id="pNew" style="padding:0">Make a new link</button></p>
+        <details class="box" style="background:var(--zone)"><summary>Set up MacroDroid (about 5 minutes)</summary>
+          <ol class="steps">
+            <li>In each bank or card app, turn on <b>purchase alerts</b> (minimum $0 if there's an option).</li>
+            <li>Install <b>MacroDroid</b> from the Play Store and give it <b>notification access</b> when asked. Turn off battery optimisation for it.</li>
+            <li>Add a macro. <b>Trigger:</b> Device Events → Notification → Notification Received → choose your bank and card apps.</li>
+            <li><b>Action:</b> Web Interactions → HTTP Request. Method <b>POST</b>, URL = your phone link above, content type <b>text/plain</b>. For the body, use the <b>…</b> button to insert the <b>app name</b>, the <b>notification title</b> and the <b>notification text</b>, separated by spaces.</li>
+            <li>Save the macro. Your next purchase alert should appear in the app within seconds.</li>
+          </ol>
+        </details>
+        <h3 style="margin-top:18px">Recently received</h3>
+        <ul class="rlist log" id="pLog"><li class="muted">Nothing received yet.</li></ul>
+        <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
       </details>
-      <h3 style="margin-top:18px">Recently received</h3>
-      <ul class="rlist log" id="pLog"><li class="muted">Nothing received yet.</li></ul>
     </div>
     <div class="panel" style="margin-top:20px">
       <h2>Import from your old tracker</h2>
@@ -617,6 +622,7 @@ $('pNew').onclick=async()=>{const b=$('pNew');if(!b.dataset.sure){b.dataset.sure
   if(error){status('Couldn’t make a new link. Try again.');return}ingestToken=tok;renderSettings();status('New link made — paste it into your MacroDroid macro.',6000)};
 async function loadIngestLog(){
   if(!uid)return;const {data}=await sb.from('ingest_log').select('received_at,raw,result').eq('user_id',uid).order('received_at',{ascending:false}).limit(8);
+  {const e=$('phoneSum');const on=!!(data&&data.length);e.textContent=on?'Connected':'Optional';e.classList.toggle('ok',on)}
   if(!data||!data.length)return;
   $('pLog').innerHTML=data.map(r=>{const res=r.result||{},st=res.error?'<span class="bad">Couldn’t process</span>':res.added?'<span class="ok">Saved as an expense</span>':'<span class="muted">Not a purchase</span>';
     return '<li><b>'+esc(new Date(r.received_at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</b> · '+st+'<br><span class="muted">'+esc(String(r.raw).slice(0,140))+'</span></li>'}).join('');
