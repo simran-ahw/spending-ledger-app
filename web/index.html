@@ -457,8 +457,8 @@ pre,.scroll{overflow-x:auto}
       <p class="muted">Added automatically each month on their day. Tick "Repeats every month" when you add an expense to create one.</p>
       <ul class="rlist" id="sRec"></ul>
     </div>
-    <div class="panel" style="margin-top:20px">
-      <h2>Try it with sample data</h2>
+    <div class="panel" style="margin-top:20px" id="demoPanel" hidden>
+      <h2>Try it with sample data <span class="opt" style="vertical-align:middle">Only you see this</span></h2>
       <p class="muted" style="margin:4px 0 0">See every chart and insight filled in before you have much data of your own.</p>
       <details class="box" id="demoBox">
         <summary>Sample data <span class="opt" id="demoSum">Optional</span></summary>
@@ -520,10 +520,10 @@ let stTimer;const status=(msg,ms)=>{clearTimeout(stTimer);$('status').innerHTML=
 
 /* ---------- backend (Supabase) ---------- */
 const CFG=window.LEDGER_CONFIG||{};
-let sb=null,uid=null,ingestToken='',opens=[];
+let sb=null,uid=null,ingestToken='',opens=[],isAdmin=false;
 const LS='ledger-cache-v1';
-function cacheSave(){try{localStorage.setItem(LS,JSON.stringify({uid,items:S.items,settings:S.settings,opens}))}catch{}}
-function cacheLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');if(d.uid&&d.uid===uid){S.items=d.items||[];S.settings=withDefaults(d.settings);opens=d.opens||[]}}catch{}}
+function cacheSave(){try{localStorage.setItem(LS,JSON.stringify({uid,items:S.items,settings:S.settings,opens,isAdmin}))}catch{}}
+function cacheLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');if(d.uid&&d.uid===uid){S.items=d.items||[];S.settings=withDefaults(d.settings);opens=d.opens||[];isAdmin=!!d.isAdmin}}catch{}}
 function upsertLocal(it){const k=S.items.findIndex(x=>x.id===it.id);if(k>=0)S.items[k]=it;else S.items.push(it)}
 async function putItem(it){
   upsertLocal(it);render();
@@ -604,7 +604,8 @@ async function runRecurring(){
   recRunning=false;
 }
 
-async function afterLoad(){await recordOpen();await runRecurring();loadIngestLog()}
+async function checkAdmin(){try{const {data}=await sb.from('app_admins').select('user_id').eq('user_id',uid).maybeSingle();isAdmin=!!data}catch{isAdmin=false}if(!isAdmin&&S.demo){S.demo=false;render()}cacheSave();renderSettings()}
+async function afterLoad(){checkAdmin();await recordOpen();await runRecurring();loadIngestLog()}
 
 /* ---------- alerts: paste ---------- */
 const sumMsg=r=>(r.added?'Added '+r.added+' purchase'+(r.added>1?'s':''):'No new purchases')+(r.dupes?' · '+r.dupes+' already in your ledger':'')+(r.skipped?' · '+r.skipped+' non-purchase alert'+(r.skipped>1?'s':'')+' skipped':'')+'.';
@@ -1020,6 +1021,7 @@ function renderReport(){
 function renderSettings(){
   $('demoBtn').textContent=S.demo?'Hide sample data':'Show sample data';
   {const e=$('demoSum');e.textContent=S.demo?'Showing':'Optional';e.classList.toggle('ok',S.demo)}
+  $('demoPanel').hidden=!isAdmin;
   const s=S.settings;
   $('sRec').innerHTML=(s.recurring||[]).map(t=>'<li><span><b>'+esc(t.merchant||t.category)+'</b> · '+fmt(+t.amount)+' on day '+esc(t.day)+'<br><span class="muted">'+esc(t.splits?t.splits.map(x=>x.category).join(' + '):t.category)+' · '+esc(t.paidWith||'')+'</span></span><button type="button" class="link" data-stop="'+esc(t.id)+'">Stop</button></li>').join('')||'<li class="muted">None yet.</li>';
   $('pUrl').value=ingestUrl();
@@ -1114,7 +1116,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-collapse]'
 $('sugBtn').onclick=()=>{const sug=suggestLimits();let n=0;for(const inp of $('sLims').querySelectorAll('[data-lim]'))if(sug[inp.dataset.lim]){inp.value=sug[inp.dataset.lim];n++}$('sugBtn').textContent=n?'Filled '+n+' — review, then Save settings':'Not enough history yet (needs a past month)'};
 document.querySelectorAll('[data-pie]').forEach(b=>b.onclick=()=>{S.pie=b.dataset.pie;renderOverview();renderReport()});
 $('pDay').addEventListener('change',renderOverview);
-$('demoBtn').onclick=()=>{S.demo=!S.demo;if(S.demo&&!demoItems.length)demoItems=makeDemo();render()};
+$('demoBtn').onclick=()=>{if(!isAdmin)return;S.demo=!S.demo;if(S.demo&&!demoItems.length)demoItems=makeDemo();render()};
 $('csvBtn').onclick=async()=>{
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const csv=['Date,Category,Split,Payee,Note,Card,Amount,Source'].concat(S.items.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(i=>[i.date,catOf(i),i.splits?i.splits.map(s=>s.category+':'+s.amount.toFixed(2)).join('|'):'',i.merchant,i.note,i.paidWith,i.amount,i.source].map(q).join(','))).join('\n');
