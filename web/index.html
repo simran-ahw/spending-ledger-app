@@ -493,7 +493,7 @@ pre,.scroll{overflow-x:auto}
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { withDefaults, rowToItem, itemToRow, appStreak, dueRecurring, addDays } from './logic.js';
+import { withDefaults, rowToItem, itemToRow, appStreak, dueRecurring, addDays, savingsOutlook } from './logic.js';
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -774,6 +774,30 @@ function insights(ym){
   return out;
 }
 const pct=(a,b)=>b>0?Math.round((a-b)/b*100):null;
+function savingsLines(ym){
+  const s=eff(),O=savingsOutlook(all(),s,ym,TODAY),L=[],day=d=>shortD(d);
+  if(!O)return {L:['This month hasn’t started yet.'],O};
+  if(!O.income){L.push('Add your monthly income and savings target in Settings to see this.');return {L,O}}
+  if(O.kind==='past'){
+    L.push('You spent <b>'+fmt(O.spent)+'</b> of your '+fmt(O.income)+' income and saved <b>'+fmt(O.saved)+'</b>.');
+    if(O.target)L.push(O.gap>=0?'<span class="ok"><b>'+fmt(O.gap)+' above</b> your '+fmt(O.target)+' savings target.</span>':'<span class="bad"><b>'+fmt(-O.gap)+' short</b> of your '+fmt(O.target)+' savings target.</span>');
+    L.push('Everyday spending averaged <b>'+fmt(O.avgDay)+'/day</b>'+(O.target?(O.neededDay<=0?'; fixed costs alone used up the room for this target.':O.gap>=0?'; you could have spent up to '+fmt(O.neededDay)+'/day and still hit the target.':'; keeping it to '+fmt(O.neededDay)+'/day would have hit the target.'):'.'));
+    return {L,O};
+  }
+  const basis=O.avgDays<7?'average of the '+O.avgDays+' day'+(O.avgDays>1?'s':'')+' you’ve tracked':'average of the past 7 days';
+  L.push('So far you’ve spent <b>'+fmt(O.spent)+'</b> (fixed '+fmt(O.fixed)+' + everyday '+fmt(O.flex)+')'+(O.remFixed>0.5?', with about '+fmt(O.remFixed)+' in fixed costs still to come':'')+'.');
+  if(O.left>0)L.push('Current everyday spending: <b>'+fmt(O.avgDay)+'/day</b> ('+basis+'). Kept up for the remaining '+O.left+' day'+(O.left>1?'s':'')+', that leaves you <b>'+fmt(O.projSaved)+'</b> saved by '+esc(day(O.monthEnd))+'.');
+  else L.push('Month ends today: you’re set to save <b>'+fmt(O.projSaved)+'</b>.');
+  if(O.target){
+    L.push(O.gap>=0?'<span class="ok">That’s <b>'+fmt(O.gap)+' above</b> your '+fmt(O.target)+' savings target.</span>':'<span class="bad">That’s <b>'+fmt(-O.gap)+' short</b> of your '+fmt(O.target)+' savings target.</span>');
+    if(O.left>0){
+      if(O.neededDay<=0)L.push('Even with no more everyday spending, fixed costs leave you short of the target this month.');
+      else if(O.gap>=0)L.push('You can spend up to <b>'+fmt(O.neededDay)+'/day</b> for the rest of the month and still hit your target.');
+      else L.push('To hit your target, keep everyday spending to <b>'+fmt(O.neededDay)+'/day</b> — '+fmt(O.avgDay-O.neededDay)+'/day less than now.');
+    }
+  }else L.push('Set a savings target in Settings to compare against it.');
+  return {L,O};
+}
 function insightHTML(ym){
   const I=insights(ym);
   if(!I.total)return '<h3>Insights</h3><p class="muted">No expenses recorded for '+mLabel(ym)+' yet.</p>';
@@ -786,10 +810,7 @@ function insightHTML(ym){
   if(!I.lyHas)h+='<li>No entries for '+mLabel(I.ly)+' yet, so a year-over-year comparison starts once you have a year of history.</li>';
   else if(!I.up.length)h+='<li>Every category is at or below '+mLabel(I.ly)+'. Total: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+'.</li>';
   else{h+=I.up.slice(0,4).map(x=>'<li><b>'+esc(x.c)+'</b>: '+fmt(x.v)+' vs '+fmt(x.o)+' in '+mLabel(I.ly)+' (+'+fmt(x.v-x.o)+')</li>').join('');h+='<li>Overall: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+' a year ago.</li>'}
-  h+='</ul></div><div class="insight"><h3>3. Savings target</h3><ul class="ins">';
-  if(!I.income)h+='<li>Add your monthly income and target in Settings to see this.</li>';
-  else{const gap=I.saved-I.target;h+='<li>Income '+fmt(I.income)+' − spending '+fmt(I.total)+' = <b>'+fmt(I.saved)+' saved</b>.</li>';
-    h+=I.target?(gap>=0?'<li style="color:var(--ok)"><b>Over target by '+fmt(gap)+'</b> (target '+fmt(I.target)+').</li>':'<li style="color:var(--hot)"><b>Under target by '+fmt(-gap)+'</b> (target '+fmt(I.target)+').</li>'):'<li>No savings target set yet.</li>'}
+  h+='</ul></div><div class="insight"><h3>3. Savings target</h3><ul class="ins">'+savingsLines(ym).L.map(l=>'<li>'+l+'</li>').join('');
   const cut=I.flex.slice(0,3).map(x=>({...x,save:x.v*.15})),cutSum=cut.reduce((a,b)=>a+b.save,0);
   h+='</ul></div><div class="insight"><h3>4. Where to cut, what can’t move</h3><ul class="ins">';
   h+='<li><b>Fixed</b> ('+fmt(I.fixed.reduce((a,b)=>a+b.v,0))+'): '+(I.fixed.length?I.fixed.map(x=>esc(x.c)+' '+fmt(x.v)).join(', '):'none this month')+'.</li>';
@@ -913,8 +934,8 @@ function renderOverview(){
   $('ySum').innerHTML=yItems.length?'<div class="big">'+fmt(yt)+'</div><p style="margin:0">'+yItems.length+' expense'+(yItems.length>1?'s':'')+' on '+esc(shortD(yd))+(top?' · most on <b>'+esc(top[0])+'</b> ('+fmt(top[1])+')':'')+'.</p>'+(hasInc&&B.daily>0?'<p class="'+(yflex>B.daily?'bad':'ok')+'" style="margin:6px 0 0">'+(yflex>B.daily?'Flexible spending was '+fmt(yflex-B.daily)+' over':'Flexible spending was '+fmt(B.daily-yflex)+' under')+' your daily allowance of '+fmt(B.daily)+'.</p>':''):'<div class="big">'+fmt(0)+'</div><p class="muted" style="margin:0">Nothing recorded for '+esc(shortD(yd))+'. If you spent something, add it or check your phone alerts.</p>';
   // projection
   if(!hasInc)$('proj').innerHTML='<p class="muted">Add your monthly income and savings target in Settings to see where this month is heading.</p>';
-  else{const gap=B.projSaved-B.target;
-    $('proj').innerHTML='<div class="big '+(gap>=0?'ok':'bad')+'">On pace to save '+fmt(B.projSaved)+'</div><p style="margin:0">'+(B.target?(gap>=0?fmt(gap)+' above':fmt(-gap)+' short of')+' your '+fmt(B.target)+' target. ':'')+'Projected spending '+fmt(B.projected)+' (fixed '+fmt(B.fixedExp)+' + flexible '+fmt(B.projFlex)+').</p>'+(B.perDay!==null?'<p class="muted" style="margin:6px 0 0">'+(B.perDay>0?'To hit the target, keep flexible spending under <b>'+fmt(B.perDay)+'/day</b> for the remaining '+B.left+' day'+(B.left>1?'s':'')+'.':'Flexible spending has already used this month’s budget — every dollar from here comes out of savings.')+(B.elapsed<6?' Early in the month this is a rough estimate.':'')+'</p>':'')}
+  else{const O=savingsOutlook(all(),eff(),thisYM,TODAY),basis=O.avgDays<7?'your '+O.avgDays+'-day average':'your past-7-day average';
+    $('proj').innerHTML='<div class="big '+(!O.target||O.gap>=0?'ok':'bad')+'">On pace to save '+fmt(O.projSaved)+'</div><p style="margin:0">At <b>'+fmt(O.avgDay)+'/day</b> ('+basis+') of everyday spending'+(O.target?', that’s '+(O.gap>=0?fmt(O.gap)+' above':fmt(-O.gap)+' short of')+' your '+fmt(O.target)+' target':'')+' by '+shortD(O.monthEnd)+'.</p>'+(O.target&&O.left>0?'<p class="muted" style="margin:6px 0 0">'+(O.neededDay<=0?'Fixed costs already leave you short of the target this month.':O.gap>=0?'You can spend up to <b>'+fmt(O.neededDay)+'/day</b> and still hit it.':'To hit it, keep everyday spending to <b>'+fmt(O.neededDay)+'/day</b> for the remaining '+O.left+' day'+(O.left>1?'s':'')+'.')+(O.avgDays<4?' With only a few days tracked, this is a rough estimate.':'')+'</p>':'')}
   // pies
   for(const b of document.querySelectorAll('[data-pie]'))b.setAttribute('aria-pressed',b.dataset.pie===S.pie);
   const day=$('pDay').value||TODAY,dayT={};for(const i of all())if(i.date===day)for(const p of parts(i))dayT[p.category]=(dayT[p.category]||0)+p.amount;
@@ -1064,7 +1085,7 @@ function renderReport(){
     return '<tr><td>'+esc(c)+'</td><td class="num">'+fmt(v)+'</td><td class="num">'+fmt(o)+'</td><td class="num '+(d>0.5?'bad':d<-0.5?'ok':'')+'">'+(d>0.5?'▲ +':d<-0.5?'▼ −':'')+fmt(Math.abs(d))+(p!==null&&Math.abs(d)>0.5?' ('+(p>0?'+':'')+p+'%)':'')+'</td><td>'+(L?(v>L?'<span class="bad">Over ('+fmt(L)+')</span>':'<span class="ok">Within '+fmt(L)+'</span>'):'<span class="muted">–</span>')+'</td></tr>'}).join('')||'<tr><td colspan="5" class="muted">No spending in either month.</td></tr>';
   $('rIns').innerHTML=insightHTML(m);
   $('insTitle').textContent='Insights for '+mLabel(m);
-  {const e=$('insSum');if(!I.total){e.textContent='No data yet';e.className='opt'}else if(I.income&&I.target){const cur=m===thisYM,ok=cur?budgetInfo(m).projSaved>=I.target:I.saved>=I.target;e.textContent=cur?(ok?'On pace for savings target':'Behind savings pace'):(ok?'Savings target met':'Savings target missed');e.className='opt '+(ok?'ok':'todo')}else{e.textContent='5 insights';e.className='opt'}}
+  {const e=$('insSum');if(!I.total){e.textContent='No data yet';e.className='opt'}else if(I.income&&I.target){const cur=m===thisYM,O=savingsOutlook(all(),eff(),m,TODAY),ok=O&&O.gap>=0;e.textContent=cur?(ok?'On pace for savings target':'Behind savings pace'):(ok?'Savings target met':'Savings target missed');e.className='opt '+(ok?'ok':'todo')}else{e.textContent='5 insights';e.className='opt'}}
   const months=Array.from({length:12},(_,k)=>shiftYM(m,k-11)),tots=months.map(catTotals);
   $('trends').innerHTML=cats().map(c=>{const v=tots.map(t=>t[c]||0);if(!v.some(Boolean))return '';const mx=Math.max(...v),prev=v.slice(8,11).filter(Boolean),avg=prev.length?prev.reduce((a,b)=>a+b,0)/prev.length:0,p=pct(v[11],avg);
     return '<div class="trend"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(c)+'</span><b class="num">'+fmt(v[11])+'</b></div><div class="muted">'+(p===null?'No recent history':(p>=0?'+':'')+p+'% vs 3-month avg')+'</div><div class="cols">'+v.map((x,k)=>'<i class="'+(k===11?'cur':'')+'" style="height:'+(mx?x/mx*100:0).toFixed(1)+'%" title="'+mLabel(months[k])+': '+esc(fmt(x))+'"></i>').join('')+'</div><div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span>'+MON[+months[0].slice(5)-1]+'</span><span>'+MON[+m.slice(5)-1]+'</span></div></div>'}).join('')||'<p class="muted">Trends appear once you have a few months of entries.</p>';

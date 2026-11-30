@@ -70,6 +70,44 @@ export function budgetInfo(items, s, ym, today) {
   return { fixed, flex, fixedExp, income, target, flexBudget, daily, projFlex, projected, projSaved: income - projected, days, elapsed, left, perDay: left > 0 ? (flexBudget - flex) / left : null };
 }
 
+/**
+ * Savings outlook for a month.
+ * Current month: everyday (non-fixed) spending per day, averaged over the past 7 days
+ * (or fewer if tracking started more recently), projected to month-end together with
+ * fixed costs still expected (the larger of this month's and last month's fixed total).
+ * Past month: the actual result.
+ * Returns null for a future month.
+ */
+export function savingsOutlook(items, s, ym, today) {
+  const income = +s.income || 0, target = +s.target || 0, days = dim(ym), tm = today.slice(0, 7);
+  if (ym > tm) return null;
+  const cur = ym === tm;
+  let fixed = 0, flex = 0;
+  for (const i of items) if (i.date && i.date.startsWith(ym) && (!cur || i.date <= today)) for (const p of parts(i)) isFixed(s, p.category) ? (fixed += +p.amount || 0) : (flex += +p.amount || 0);
+  const spent = fixed + flex;
+  if (!cur) {
+    return { kind: 'past', income, target, days, spent, fixed, flex, saved: income - spent, gap: income - spent - target, avgDay: flex / days, neededDay: (income - target - fixed) / days };
+  }
+  let fixedLast = 0;
+  for (const [c, v] of Object.entries(catTotals(items, shiftYM(ym, -1)))) if (isFixed(s, c)) fixedLast += v;
+  const fixedExp = Math.max(fixed, fixedLast), remFixed = fixedExp - fixed;
+  // past-7-day window, shortened when tracking started recently
+  const first = items.reduce((m, i) => (i.date && i.date < m ? i.date : m), today);
+  let start = addDays(today, -6); if (first > start) start = first;
+  let winDays = 0; for (let d = start; d <= today; d = addDays(d, 1)) winDays++;
+  let winFlex = 0;
+  for (const i of items) if (i.date && i.date >= start && i.date <= today) for (const p of parts(i)) if (!isFixed(s, p.category)) winFlex += +p.amount || 0;
+  const avgDay = winFlex / winDays, d = +today.slice(8), left = days - d;
+  const projSpend = spent + remFixed + avgDay * left, projSaved = income - projSpend;
+  return {
+    kind: 'current', income, target, days, left, spent, fixed, flex, fixedExp, remFixed,
+    avgDay, avgDays: winDays, projSpend, projSaved, gap: projSaved - target,
+    // everyday spend per remaining day that lands exactly on the target
+    neededDay: left > 0 ? (income - target - fixedExp - flex) / left : null,
+    monthEnd: ym + '-' + pad(days),
+  };
+}
+
 /** Messages for categories that `added` items push past 80% or 100% of their limit. */
 export function limitWarnings(items, s, added, today) {
   if (!added.length) return [];
@@ -141,7 +179,8 @@ export function dailySummary(items, s, today, streak) {
   let flex = 0, total = 0; for (const i of todays) { total += +i.amount; for (const p of parts(i)) if (!isFixed(s, p.category)) flex += p.amount; }
   let body = todays.length ? `${f(total)} across ${todays.length} expense${todays.length > 1 ? 's' : ''} today.` : 'No spending recorded today.';
   if (B.income > 0 && B.daily > 0) body += flex > B.daily ? ` Flexible spending ${f(flex - B.daily)} over your ${f(B.daily)} allowance.` : ` ${f(B.daily - flex)} under your ${f(B.daily)} daily allowance.`;
-  if (B.income > 0 && B.target) { const gap = B.projSaved - B.target; body += gap >= 0 ? ` On pace to beat your savings target by ${f(gap)}.` : ` On pace to miss your savings target by ${f(-gap)}.`; }
+  const O = savingsOutlook(items, s, today.slice(0, 7), today);
+  if (O && O.income > 0 && O.target) body += O.gap >= 0 ? ` At ${f(O.avgDay)}/day you're on pace to beat your savings target by ${f(O.gap)}.` : ` At ${f(O.avgDay)}/day you're on pace to miss your savings target by ${f(-O.gap)}.`;
   let title = 'Today’s spending';
   if (streak && !streak.openedToday && streak.current > 0) { title = `Keep your ${streak.current}-day streak`; body = 'Open the app before midnight to keep it going. ' + body; }
   return { title, body, tag: 'daily-' + today, url: './#overview' };
