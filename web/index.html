@@ -184,6 +184,8 @@ body.gated>header,body.gated>main,body.gated #status{display:none}
 @media(max-width:600px){.mtab .xs{display:none}.mtab td,.mtab th{padding:9px 6px}}
 tr.pick{cursor:pointer}tr.pick:hover td{background:var(--zone)}
 .share{display:inline-block;height:8px;border-radius:99px;background:var(--cobi);vertical-align:middle;margin-right:8px;opacity:.75}
+.day.zero{background:var(--zone);box-shadow:none}
+.zrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0 6px}
 [hidden]{display:none!important}
 pre,.scroll{overflow-x:auto}
 @media(max-width:760px){
@@ -336,7 +338,7 @@ pre,.scroll{overflow-x:auto}
   <p class="muted" id="ledSub" style="margin:-4px 0 0"></p>
   <div class="bar-row" id="yBars"></div>
   <div class="scroll tablecard" style="margin-top:18px"><table class="heat" id="yTable"><thead id="yHead"></thead><tbody id="yBody"></tbody><tfoot id="yFoot"></tfoot></table></div>
-  <h2 style="margin-top:36px">Find expenses</h2>
+  <h2 style="margin-top:36px">Expenses</h2>
   <div class="filters" style="margin-top:6px">
     <div><label for="qText">Search store, note or amount</label><input type="search" id="qText" placeholder="e.g. Costco or 42.50"></div>
     <div><label for="dSel">Period</label><select id="dSel"></select></div>
@@ -503,7 +505,7 @@ const DEF_CATS=['Groceries','Transport','Eating out','Loan','Rent','Bills','Shop
 const DEF_CARDS=['Credit card','Debit card','Cash','E-transfer','Auto-debit'];
 const TIPS={'Groceries':'essential, but meal planning and store brands usually trim 10–15%','Transport':'bundle errands, compare a monthly transit pass with pay-per-ride','Eating out':'set a weekly cap and cook one more night a week','Shopping':'try a 48-hour wait before non-essential buys','Entertainment':'rotate streaming subscriptions instead of stacking them','Health':'check what your benefits plan already covers','Other':'re-tag these so they show up in a real category'};
 const S={items:[],settings:withDefaults({}),demo:false,editId:null,group:'cat',loaded:false,pie:'flex'};
-let sample=null,demoItems=[],recRunning=false;
+let sample=null,demoItems=[],recRunning=false,ledDays=2;
 const DEMO_SET={income:5200,target:800,cards:['TD Visa','Amex Cobalt','Debit card','Auto-debit']};
 
 const fmt=v=>{try{return new Intl.NumberFormat('en-CA',{style:'currency',currency:S.settings.currency||'CAD',maximumFractionDigits:Math.abs(v)>=1000?0:2}).format(v)}catch{return '$'+v.toFixed(2)}};
@@ -1023,8 +1025,27 @@ function renderSearch(){
   const list=all().filter(i=>i.date&&inPer(i)&&(!qc||parts(i).some(p=>p.category===qc))&&(!qp||(i.paidWith||'')===qp)&&(!q||[i.merchant,i.note,catOf(i),i.paidWith].join(' ').toLowerCase().includes(q)||(!isNaN(qn)&&Math.abs(+i.amount-qn)<0.5)));
   const tot=list.reduce((a,i)=>a+(qc?parts(i).filter(p=>p.category===qc).reduce((s,p)=>s+p.amount,0):+i.amount||0),0);
   $('qSum').textContent=list.length+' expense'+(list.length===1?'':'s')+' · '+fmt(tot)+(qc&&list.some(i=>i.splits)?' (split receipts count only their '+qc+' share)':'');
-  const byDay={};for(const i of list.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,400))(byDay[i.date]??=[]).push(i);
-  $('daily').innerHTML=Object.keys(byDay).sort().reverse().map(d=>'<div class="day"><h3><span>'+esc(new Date(d+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric',year:per==='ALL'||per[0]==='Y'?'numeric':undefined}))+'</span><span class="num">'+fmt(sumBy(byDay[d],()=>1))+'</span></h3><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Payee</th><th>Card</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+byDay[d].map(i=>rowHTML(i,true,'card')).join('')+'</tbody></table></div></div>').join('')||'<p class="muted">Nothing matches.</p>';
+  const byDay={};for(const i of list)(byDay[i.date]??=[]).push(i);
+  const withYear=per==='ALL'||per[0]==='Y',dLabel=d=>new Date(d+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric',year:withYear?'numeric':undefined});
+  const dayCard=d=>{const its=byDay[d];
+    if(!its)return '<div class="day zero"><h3><span>'+esc(dLabel(d))+(d===TODAY?' · Today':'')+'</span><span class="num">'+fmt(0)+'</span></h3><div class="zrow"><span class="muted">'+(qc||qp?'Nothing in '+esc(qc||qp)+' this day.':'No spending recorded.')+'</span><button type="button" class="link" data-addday="'+esc(d)+'">+ Add an expense</button></div></div>';
+    return '<div class="day"><h3><span>'+esc(dLabel(d))+(d===TODAY?' · Today':'')+'</span><span class="num">'+fmt(sumBy(its,()=>1))+'</span></h3><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Payee</th><th>Card</th><th class="num">Amount</th><th></th></tr></thead><tbody>'+its.map(i=>rowHTML(i,true,'card')).join('')+'</tbody></table></div></div>'};
+  let html='',more=false;
+  if(q){ // a text search shows every match
+    html=Object.keys(byDay).sort().reverse().slice(0,200).map(dayCard).join('')||'<p class="muted">Nothing matches.</p>';
+  }else{ // day by day, newest first, including days with no spending
+    let start,end;
+    if(per==='ALL'){start=all().reduce((m,i)=>i.date&&i.date<m?i.date:m,TODAY);end=TODAY}
+    else if(per[0]==='Y'){start=per.slice(1)+'-01-01';end=per.slice(1)+'-12-31'}
+    else{start=per+'-01';end=per+'-'+pad(dim(per))}
+    if(end>TODAY)end=TODAY;
+    const days=[];for(let d=end;d>=start&&days.length<ledDays;d=addDays(d,-1))days.push(d);
+    more=days.length===ledDays&&addDays(end,-ledDays)>=start;
+    html=days.map(dayCard).join('')||'<p class="muted">No days to show in this period yet.</p>';
+    $('qSum').textContent+=' this period · showing the latest '+days.length+' day'+(days.length===1?'':'s');
+  }
+  $('daily').innerHTML=html+(more?'<div style="display:flex;justify-content:center;margin-top:16px"><button type="button" id="moreDays">Show more</button></div>':'');
+  if(more)$('moreDays').onclick=()=>{ledDays+=7;renderSearch()};
 }
 function renderReport(){
   const m=$('rSel').value||thisYM;$('rSel').innerHTML=opts(monthsWithData(),m,mLabel);
@@ -1123,10 +1144,11 @@ const drop=$('drop');
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
 drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
 drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)readReceipt(f)});
-$('ySel').addEventListener('change',()=>{$('dSel').value=$('ySel').value;$('qCat').value='';$('qPay').value='';renderLedger()});
-document.addEventListener('click',e=>{const r=e.target.closest('[data-pick]');if(!r)return;const k=r.dataset.pick;if(S.group==='pay'){$('qPay').value=k;$('qCat').value=''}else{$('qCat').value=k;$('qPay').value=''}renderSearch();$('qText').closest('.filters').scrollIntoView({behavior:'smooth',block:'start'})});
+$('ySel').addEventListener('change',()=>{ledDays=2;$('dSel').value=$('ySel').value;$('qCat').value='';$('qPay').value='';renderLedger()});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-pick]');if(!r)return;const k=r.dataset.pick;ledDays=2;if(S.group==='pay'){$('qPay').value=k;$('qCat').value=''}else{$('qCat').value=k;$('qPay').value=''}renderSearch();$('qText').closest('.filters').scrollIntoView({behavior:'smooth',block:'start'})});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-pick]'))e.target.click()});
-['dSel','qCat','qPay'].forEach(id=>$(id).addEventListener('change',renderSearch));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-addday]');if(!b)return;const d=b.dataset.addday;location.hash='add';setTimeout(()=>{resetForm();$('fDate').value=d;$('fAmt').focus()},50)});
+['dSel','qCat','qPay'].forEach(id=>$(id).addEventListener('change',()=>{ledDays=2;renderSearch()}));
 let qt;$('qText').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderSearch,150)});
 $('gCat').onclick=()=>{S.group='cat';renderLedger()};$('gPay').onclick=()=>{S.group='pay';renderLedger()};
 $('rSel').addEventListener('change',()=>{$('askOut').innerHTML='';renderReport()});
