@@ -366,9 +366,6 @@ pre,.scroll{overflow-x:auto}
   <h3 style="margin-top:28px">12-month trend by category</h3>
   <p class="muted" style="margin:4px 0 0">Each bar is one month; the highlighted bar is the report month.</p>
   <div class="trends" id="trends"></div>
-  <div class="panel" style="margin-top:24px"><h3>Ask Claude for a closer read</h3>
-    <p class="muted">Sends this month's category totals (no receipts) and returns a few specific suggestions.</p>
-    <button id="askBtn" type="button">Get extra insights</button><ul class="ins" id="askOut"></ul></div>
   <h3 style="margin-top:28px">All expenses this month</h3>
   <div class="scroll tablecard" style="margin-top:10px"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Payee</th><th>Card</th><th class="num">Amount</th></tr></thead><tbody id="rList"></tbody></table></div>
 </div></section>
@@ -1151,7 +1148,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-addday]');
 ['dSel','qCat','qPay'].forEach(id=>$(id).addEventListener('change',()=>{ledDays=2;renderSearch()}));
 let qt;$('qText').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderSearch,150)});
 $('gCat').onclick=()=>{S.group='cat';renderLedger()};$('gPay').onclick=()=>{S.group='pay';renderLedger()};
-$('rSel').addEventListener('change',()=>{$('askOut').innerHTML='';renderReport()});
+$('rSel').addEventListener('change',renderReport);
 $('setForm').addEventListener('submit',async e=>{
   e.preventDefault();const s=S.settings;s.income=+$('sInc').value||0;s.target=+$('sTgt').value||0;s.currency=$('sCur').value;
   s.mandatory=[...$('sCats').querySelectorAll('input:checked')].map(x=>x.value);
@@ -1179,18 +1176,7 @@ $('copyR').onclick=async()=>{
   try{await navigator.clipboard.writeText(lines.join('\n'));$('copyR').textContent='Copied'}catch{$('copyR').textContent='Copy blocked here'}
   setTimeout(()=>$('copyR').textContent='Copy report',2000);
 };
-$('askBtn').onclick=async()=>{
-  const out=$('askOut');if(!sample){out.innerHTML='<li class="muted">Claude isn’t available right now.</li>';return}
-  const m=$('rSel').value||thisYM,I=insights(m),s=eff();
-  const hist=[0,1,2,3].map(k=>shiftYM(m,-k)).concat([I.ly]).map(p=>p+': '+JSON.stringify(Object.fromEntries(Object.entries(catTotals(p)).map(([k,v])=>[k,Math.round(v)])))).join('\n');
-  const pays=JSON.stringify(Object.fromEntries(Object.entries(payTotals(m)).map(([k,v])=>[k,Math.round(v)])));
-  const facts=`Category spending totals (${s.currency}) by month:\n${hist}\nSpending by card in ${m}: ${pays}\nMonthly income: ${s.income||'unknown'}; savings target: ${s.target||'unknown'}. Fixed categories that cannot move: ${(s.mandatory||[]).join(', ')}. Monthly category limits: ${JSON.stringify(s.limits||{})}.\nFocus on ${mLabel(m)}.`;
-  $('askBtn').disabled=true;out.innerHTML='<li class="muted">Thinking…</li>';
-  try{const r=await ai('coach',{facts});out.innerHTML='';for(const l of r.tips||[]){const li=document.createElement('li');li.textContent=l;out.appendChild(li)}}
-  catch(e){out.innerHTML='<li class="muted">'+esc(aiMsg(e)||'Couldn’t get insights this time.')+'</li>'}
-  $('askBtn').disabled=false;
-};
-function route(){const V=['overview','add','ledger','report','settings'],v=(location.hash||'#overview').slice(1);const ok=V.includes(v)?v:'overview';for(const k of V)$('v-'+k).hidden=k!==ok;for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok);if(ok==='overview')requestAnimationFrame(()=>{drawDaily();drawAllow()});if(ok==='report'){$('rSel').value=thisYM;$('askOut').innerHTML='';renderReport()}}
+function route(){const V=['overview','add','ledger','report','settings'],v=(location.hash||'#overview').slice(1);const ok=V.includes(v)?v:'overview';for(const k of V)$('v-'+k).hidden=k!==ok;for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok);if(ok==='overview')requestAnimationFrame(()=>{drawDaily();drawAllow()});if(ok==='report'){$('rSel').value=thisYM;renderReport()}}
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
 $('fDate').value=TODAY;$('pDay').value=TODAY;$('title').textContent='Spending ledger '+TODAY.slice(0,4);
 route();render();connect();
