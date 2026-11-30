@@ -354,11 +354,8 @@ pre,.scroll{overflow-x:auto}
   <div class="toolbar"><h2 id="rTitle">Monthly report</h2>
     <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><div><label for="rSel" style="margin-top:0">Month</label><select id="rSel"></select></div><button id="copyR" type="button">Copy report</button></div></div>
   <div class="grid2">
-    <div class="panel"><h3>Where it went</h3><div id="rMeters" style="margin-top:10px"></div></div>
-    <div>
-      <div class="panel"><h3>Month at a glance</h3><div id="rPie" style="margin-top:10px"></div></div>
-      <div class="panel" style="margin-top:20px"><h3>By card or payment method</h3><div id="rPay" style="margin-top:10px"></div></div>
-    </div>
+    <div class="panel"><h3>Month at a glance</h3><div id="rPie" style="margin-top:10px"></div></div>
+    <div class="panel"><h3>By card or payment method</h3><div id="rPay" style="margin-top:10px"></div></div>
   </div>
   <div class="panel" style="margin-top:20px"><h3 id="momHead">Compared with last month</h3>
     <div class="scroll" style="margin-top:6px"><table class="stack"><thead><tr><th>Category</th><th class="num">This month</th><th class="num">Last month</th><th class="num">Change</th><th>Limit</th></tr></thead><tbody id="momBody"></tbody></table></div></div>
@@ -1085,7 +1082,6 @@ function renderReport(){
   const m=$('rSel').value||thisYM;$('rSel').innerHTML=opts(monthsWithData(),m,mLabel);
   const I=insights(m);
   $('rTitle').textContent=mLabel(m)+': '+fmt(I.total)+' spent';
-  meters(catTotals(m),$('rMeters'),'No expenses this month.',I.spike&&I.spike.d>0?I.spike.c:null,true);
   meters(payTotals(m),$('rPay'),'No expenses this month.');
   $('rPie').innerHTML=pieHTML(mLabel(m),catTotals(m),S.pie,'No spending this month.')+'<p class="muted" style="margin:8px 0 0">'+(S.pie==='flex'?'Flexible spending only — switch on Overview to include fixed costs.':'Includes fixed costs (shown in grey).')+'</p>';
   const pm=shiftYM(m,-1),pt=catTotals(pm),ct=catTotals(m);$('momHead').textContent='Compared with '+mLabel(pm);
