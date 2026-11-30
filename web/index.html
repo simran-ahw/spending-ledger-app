@@ -801,29 +801,39 @@ function savingsLines(ym){
 function insightHTML(ym){
   const I=insights(ym);
   if(!I.total)return '<h3>Insights</h3><p class="muted">No expenses recorded for '+mLabel(ym)+' yet.</p>';
-  let h='<div class="insight" style="border:0;padding-top:0"><h3>1. Biggest spending spike</h3><ul class="ins">';
-  if(!I.spike)h+='<li>This is your first tracked month, so there’s nothing to compare against yet. Largest category: <b>'+esc(I.flex.concat(I.fixed).sort((a,b)=>b.v-a.v)[0].c)+'</b>.</li>';
-  else if(I.spike.d<=0)h+='<li>No category rose above its recent average — spending was steady or down everywhere.</li>';
-  else{const p=pct(I.spike.v,I.spike.avg);h+='<li><b>'+esc(I.spike.c)+'</b> jumped to '+fmt(I.spike.v)+', up '+fmt(I.spike.d)+(p!==null?' ('+p+'%)':'')+' on its '+I.prevMonths.length+'-month average of '+fmt(I.spike.avg)+'.</li>'}
-  {const pt=catTotals(shiftYM(ym,-1)),up=Object.keys(I.cur).map(c=>({c,d:I.cur[c]-(pt[c]||0)})).filter(x=>x.d>1).sort((a,b)=>b.d-a.d)[0],dn=Object.keys(pt).map(c=>({c,d:(I.cur[c]||0)-pt[c]})).filter(x=>x.d<-1).sort((a,b)=>a.d-b.d)[0];if(up||dn)h+='<li>Vs '+mLabel(shiftYM(ym,-1))+': '+(up?'biggest rise <b>'+esc(up.c)+'</b> (+'+fmt(up.d)+')':'')+(up&&dn?', ':'')+(dn?'biggest drop <b>'+esc(dn.c)+'</b> (−'+fmt(-dn.d)+')':'')+'.</li>'}
-  h+='</ul></div><div class="insight"><h3>2. Higher than last year</h3><ul class="ins">';
-  if(!I.lyHas)h+='<li>No entries for '+mLabel(I.ly)+' yet, so a year-over-year comparison starts once you have a year of history.</li>';
-  else if(!I.up.length)h+='<li>Every category is at or below '+mLabel(I.ly)+'. Total: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+'.</li>';
-  else{h+=I.up.slice(0,4).map(x=>'<li><b>'+esc(x.c)+'</b>: '+fmt(x.v)+' vs '+fmt(x.o)+' in '+mLabel(I.ly)+' (+'+fmt(x.v-x.o)+')</li>').join('');h+='<li>Overall: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+' a year ago.</li>'}
-  h+='</ul></div><div class="insight"><h3>3. Savings target</h3><ul class="ins">'+savingsLines(ym).L.map(l=>'<li>'+l+'</li>').join('');
-  const cut=I.flex.slice(0,3).map(x=>({...x,save:x.v*.15})),cutSum=cut.reduce((a,b)=>a+b.save,0);
-  h+='</ul></div><div class="insight"><h3>4. Where to cut, what can’t move</h3><ul class="ins">';
-  h+='<li><b>Fixed</b> ('+fmt(I.fixed.reduce((a,b)=>a+b.v,0))+'): '+(I.fixed.length?I.fixed.map(x=>esc(x.c)+' '+fmt(x.v)).join(', '):'none this month')+'.</li>';
-  h+=cut.map(x=>'<li><b>'+esc(x.c)+'</b> ('+fmt(x.v)+'): trimming 15% frees '+fmt(x.save)+' — '+esc(TIPS[x.c]||'look for one recurring charge to drop')+'.</li>').join('');
-  if(cut.length){const gap=I.target-I.saved;h+='<li>Together that’s about <b>'+fmt(cutSum)+'/month</b>'+(I.income&&I.target&&gap>0?(cutSum>=gap?', enough to close this month’s '+fmt(gap)+' gap.':', covering '+Math.round(cutSum/gap*100)+'% of the '+fmt(gap)+' gap.'):'.')+'</li>'}
-  h+='</ul></div><div class="insight"><h3>5. Category limits</h3><ul class="ins">';
-  const lims=eff().limits||{},lk=Object.keys(lims).filter(c=>+lims[c]>0);
-  if(!lk.length)h+='<li>No limits set. Add monthly limits in Settings — “Fill in suggested limits” starts you from your own averages.</li>';
-  else{const over=lk.filter(c=>(I.cur[c]||0)>+lims[c]),near=lk.filter(c=>{const r=(I.cur[c]||0)/+lims[c];return r>=.8&&r<=1});
-    h+=over.length?over.map(c=>'<li class="bad"><b>'+esc(c)+'</b> went '+fmt(I.cur[c]-lims[c])+' over its '+fmt(+lims[c])+' limit.</li>').join(''):'<li class="ok">Every category stayed within its limit.</li>';
-    if(near.length)h+='<li>Close to the limit: '+near.map(c=>esc(c)+' ('+Math.round(I.cur[c]/lims[c]*100)+'%)').join(', ')+'.</li>';
-    h+='<li>'+(lk.length-over.length)+' of '+lk.length+' limited categories on target this month.</li>'}
-  return h+'</ul></div>';
+  const sec=[];
+  // Biggest spending spike
+  {let h='';
+   if(!I.spike)h+='<li>This is your first tracked month, so there’s nothing to compare against yet. Largest category: <b>'+esc(I.flex.concat(I.fixed).sort((a,b)=>b.v-a.v)[0].c)+'</b>.</li>';
+   else if(I.spike.d<=0)h+='<li>No category rose above its recent average — spending was steady or down everywhere.</li>';
+   else{const p=pct(I.spike.v,I.spike.avg);h+='<li><b>'+esc(I.spike.c)+'</b> jumped to '+fmt(I.spike.v)+', up '+fmt(I.spike.d)+(p!==null?' ('+p+'%)':'')+' on its '+I.prevMonths.length+'-month average of '+fmt(I.spike.avg)+'.</li>'}
+   const pt=catTotals(shiftYM(ym,-1)),up=Object.keys(I.cur).map(c=>({c,d:I.cur[c]-(pt[c]||0)})).filter(x=>x.d>1).sort((a,b)=>b.d-a.d)[0],dn=Object.keys(pt).map(c=>({c,d:(I.cur[c]||0)-pt[c]})).filter(x=>x.d<-1).sort((a,b)=>a.d-b.d)[0];
+   if(up||dn)h+='<li>Vs '+mLabel(shiftYM(ym,-1))+': '+(up?'biggest rise <b>'+esc(up.c)+'</b> (+'+fmt(up.d)+')':'')+(up&&dn?', ':'')+(dn?'biggest drop <b>'+esc(dn.c)+'</b> (−'+fmt(-dn.d)+')':'')+'.</li>';
+   sec.push(['Biggest spending spike',h])}
+  // Savings target
+  const SV=savingsLines(ym);
+  sec.push(['Savings target',SV.L.map(l=>'<li>'+l+'</li>').join('')]);
+  // Category limits
+  {let h='';const lims=eff().limits||{},lk=Object.keys(lims).filter(c=>+lims[c]>0);
+   if(!lk.length)h+='<li>No limits set. Add monthly limits in Settings — “Fill in suggested limits” starts you from your own averages.</li>';
+   else{const over=lk.filter(c=>(I.cur[c]||0)>+lims[c]),near=lk.filter(c=>{const r=(I.cur[c]||0)/+lims[c];return r>=.8&&r<=1});
+     h+=over.length?over.map(c=>'<li class="bad"><b>'+esc(c)+'</b> went '+fmt(I.cur[c]-lims[c])+' over its '+fmt(+lims[c])+' limit.</li>').join(''):'<li class="ok">Every category stayed within its limit.</li>';
+     if(near.length)h+='<li>Close to the limit: '+near.map(c=>esc(c)+' ('+Math.round(I.cur[c]/lims[c]*100)+'%)').join(', ')+'.</li>';
+     h+='<li>'+(lk.length-over.length)+' of '+lk.length+' limited categories on target this month.</li>'}
+   sec.push(['Category limits',h])}
+  // Higher than last year
+  {let h='';
+   if(!I.lyHas)h+='<li>No entries for '+mLabel(I.ly)+' yet, so a year-over-year comparison starts once you have a year of history.</li>';
+   else if(!I.up.length)h+='<li>Every category is at or below '+mLabel(I.ly)+'. Total: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+'.</li>';
+   else{h+=I.up.slice(0,4).map(x=>'<li><b>'+esc(x.c)+'</b>: '+fmt(x.v)+' vs '+fmt(x.o)+' in '+mLabel(I.ly)+' (+'+fmt(x.v-x.o)+')</li>').join('');h+='<li>Overall: '+fmt(I.total)+' vs '+fmt(I.lyTotal)+' a year ago.</li>'}
+   sec.push(['Higher than last year',h])}
+  // Where to cut
+  {const cut=I.flex.slice(0,3).map(x=>({...x,save:x.v*.15})),cutSum=cut.reduce((a,b)=>a+b.save,0),O=SV.O,gap=O&&O.income&&O.target?-O.gap:0;
+   let h='<li><b>Fixed</b> ('+fmt(I.fixed.reduce((a,b)=>a+b.v,0))+'): '+(I.fixed.length?I.fixed.map(x=>esc(x.c)+' '+fmt(x.v)).join(', '):'none this month')+'.</li>';
+   h+=cut.map(x=>'<li><b>'+esc(x.c)+'</b> ('+fmt(x.v)+'): trimming 15% frees '+fmt(x.save)+' — '+esc(TIPS[x.c]||'look for one recurring charge to drop')+'.</li>').join('');
+   if(cut.length)h+='<li>Together that’s about <b>'+fmt(cutSum)+'/month</b>'+(gap>0?(cutSum>=gap?', enough to close the '+fmt(gap)+' savings gap.':', covering '+Math.round(cutSum/gap*100)+'% of the '+fmt(gap)+' savings gap.'):'.')+'</li>';
+   sec.push(['Where to cut, what can’t move',h])}
+  return sec.map(([t,h],k)=>'<div class="insight"'+(k?'':' style="border:0;padding-top:0"')+'><h3>'+(k+1)+'. '+t+'</h3><ul class="ins">'+h+'</ul></div>').join('');
 }
 
 /* ---------- daily chart ---------- */
