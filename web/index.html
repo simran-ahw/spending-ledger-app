@@ -354,18 +354,26 @@ pre,.scroll{overflow-x:auto}
   <div class="toolbar"><h2 id="rTitle">Monthly report</h2>
     <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><div><label for="rSel" style="margin-top:0">Month</label><select id="rSel"></select></div><button id="copyR" type="button">Copy report</button></div></div>
   <div class="grid2">
+    <div class="panel"><h3>Where it went</h3><div id="rMeters" style="margin-top:10px"></div></div>
     <div>
-      <div class="panel"><h3>Where it went</h3><div id="rMeters" style="margin-top:10px"></div></div>
-      <div class="panel" style="margin-top:20px"><h3>Month at a glance</h3><div id="rPie" style="margin-top:10px"></div></div>
+      <div class="panel"><h3>Month at a glance</h3><div id="rPie" style="margin-top:10px"></div></div>
       <div class="panel" style="margin-top:20px"><h3>By card or payment method</h3><div id="rPay" style="margin-top:10px"></div></div>
     </div>
-    <div class="panel" id="rIns"></div>
   </div>
   <div class="panel" style="margin-top:20px"><h3 id="momHead">Compared with last month</h3>
     <div class="scroll" style="margin-top:6px"><table class="stack"><thead><tr><th>Category</th><th class="num">This month</th><th class="num">Last month</th><th class="num">Change</th><th>Limit</th></tr></thead><tbody id="momBody"></tbody></table></div></div>
   <h3 style="margin-top:28px">12-month trend by category</h3>
   <p class="muted" style="margin:4px 0 0">Each bar is one month; the highlighted bar is the report month.</p>
   <div class="trends" id="trends"></div>
+  <div class="panel" style="margin-top:24px">
+    <h3>Monthly insights</h3>
+    <p class="muted" style="margin:4px 0 0" id="insLead">Spikes, year-over-year changes, savings, where to cut and category limits.</p>
+    <details class="box" id="insBox">
+      <summary><span id="insTitle">Insights</span> <span class="opt" id="insSum">5 insights</span></summary>
+      <div id="rIns"></div>
+      <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
+    </details>
+  </div>
   <h3 style="margin-top:28px">All expenses this month</h3>
   <div class="scroll tablecard" style="margin-top:10px"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Payee</th><th>Card</th><th class="num">Amount</th></tr></thead><tbody id="rList"></tbody></table></div>
 </div></section>
@@ -1055,6 +1063,8 @@ function renderReport(){
   $('momBody').innerHTML=cats().filter(c=>ct[c]||pt[c]).sort((a,b)=>Math.abs((ct[b]||0)-(pt[b]||0))-Math.abs((ct[a]||0)-(pt[a]||0))).map(c=>{const v=ct[c]||0,o=pt[c]||0,d=v-o,p=pct(v,o),L=limitOf(c);
     return '<tr><td>'+esc(c)+'</td><td class="num">'+fmt(v)+'</td><td class="num">'+fmt(o)+'</td><td class="num '+(d>0.5?'bad':d<-0.5?'ok':'')+'">'+(d>0.5?'▲ +':d<-0.5?'▼ −':'')+fmt(Math.abs(d))+(p!==null&&Math.abs(d)>0.5?' ('+(p>0?'+':'')+p+'%)':'')+'</td><td>'+(L?(v>L?'<span class="bad">Over ('+fmt(L)+')</span>':'<span class="ok">Within '+fmt(L)+'</span>'):'<span class="muted">–</span>')+'</td></tr>'}).join('')||'<tr><td colspan="5" class="muted">No spending in either month.</td></tr>';
   $('rIns').innerHTML=insightHTML(m);
+  $('insTitle').textContent='Insights for '+mLabel(m);
+  {const e=$('insSum');if(!I.total){e.textContent='No data yet';e.className='opt'}else if(I.income&&I.target){const cur=m===thisYM,ok=cur?budgetInfo(m).projSaved>=I.target:I.saved>=I.target;e.textContent=cur?(ok?'On pace for savings target':'Behind savings pace'):(ok?'Savings target met':'Savings target missed');e.className='opt '+(ok?'ok':'todo')}else{e.textContent='5 insights';e.className='opt'}}
   const months=Array.from({length:12},(_,k)=>shiftYM(m,k-11)),tots=months.map(catTotals);
   $('trends').innerHTML=cats().map(c=>{const v=tots.map(t=>t[c]||0);if(!v.some(Boolean))return '';const mx=Math.max(...v),prev=v.slice(8,11).filter(Boolean),avg=prev.length?prev.reduce((a,b)=>a+b,0)/prev.length:0,p=pct(v[11],avg);
     return '<div class="trend"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(c)+'</span><b class="num">'+fmt(v[11])+'</b></div><div class="muted">'+(p===null?'No recent history':(p>=0?'+':'')+p+'% vs 3-month avg')+'</div><div class="cols">'+v.map((x,k)=>'<i class="'+(k===11?'cur':'')+'" style="height:'+(mx?x/mx*100:0).toFixed(1)+'%" title="'+mLabel(months[k])+': '+esc(fmt(x))+'"></i>').join('')+'</div><div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span>'+MON[+months[0].slice(5)-1]+'</span><span>'+MON[+m.slice(5)-1]+'</span></div></div>'}).join('')||'<p class="muted">Trends appear once you have a few months of entries.</p>';
