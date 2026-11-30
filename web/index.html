@@ -181,6 +181,9 @@ body.gated>header,body.gated>main,body.gated #status{display:none}
 .toast b{font-weight:600}.toast #toastTxt{flex:1;min-width:0}
 .toast button{background:none;border:0;box-shadow:none;color:inherit;opacity:.8;min-height:32px;padding:4px 6px;text-decoration:underline}
 @media(max-width:760px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media(max-width:600px){.mtab .xs{display:none}.mtab td,.mtab th{padding:9px 6px}}
+tr.pick{cursor:pointer}tr.pick:hover td{background:var(--zone)}
+.share{display:inline-block;height:8px;border-radius:99px;background:var(--cobi);vertical-align:middle;margin-right:8px;opacity:.75}
 [hidden]{display:none!important}
 pre,.scroll{overflow-x:auto}
 @media(max-width:760px){
@@ -329,9 +332,10 @@ pre,.scroll{overflow-x:auto}
   <div class="toolbar"><h2 id="ledTitle">Year ledger</h2>
     <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
       <div class="seg" role="group" aria-label="Group by"><button type="button" id="gCat" aria-pressed="true">By category</button><button type="button" id="gPay" aria-pressed="false">By card</button></div>
-      <div><label for="ySel" style="margin-top:0">Year</label><select id="ySel"></select></div></div></div>
+      <div><label for="ySel" style="margin-top:0">Show</label><select id="ySel"></select></div></div></div>
+  <p class="muted" id="ledSub" style="margin:-4px 0 0"></p>
   <div class="bar-row" id="yBars"></div>
-  <div class="scroll tablecard" style="margin-top:18px"><table class="heat"><thead id="yHead"></thead><tbody id="yBody"></tbody><tfoot id="yFoot"></tfoot></table></div>
+  <div class="scroll tablecard" style="margin-top:18px"><table class="heat" id="yTable"><thead id="yHead"></thead><tbody id="yBody"></tbody><tfoot id="yFoot"></tfoot></table></div>
   <h2 style="margin-top:36px">Find expenses</h2>
   <div class="filters" style="margin-top:6px">
     <div><label for="qText">Search store, note or amount</label><input type="search" id="qText" placeholder="e.g. Costco or 42.50"></div>
@@ -974,10 +978,30 @@ function render(){
 }
 function years(){const ys=new Set([TODAY.slice(0,4)]);for(const i of all())if(i.date)ys.add(i.date.slice(0,4));return [...ys].sort().reverse()}
 function monthsWithData(){const ms=new Set([thisYM,lastYM]);for(const i of all())if(i.date)ms.add(i.date.slice(0,7));return [...ms].sort().reverse()}
+function ledgerPeriods(){const out=years().map(y=>({v:'Y'+y,l:'Whole year '+y}));return monthsWithData().map(m=>({v:m,l:mLabel(m)})).concat(out)}
 function renderLedger(){
-  const y=$('ySel').value||TODAY.slice(0,4);$('ySel').innerHTML=opts(years(),y);
+  const per=$('ySel').value||thisYM,P=ledgerPeriods();
+  $('ySel').innerHTML=P.map(o=>'<option value="'+esc(o.v)+'"'+(o.v===per?' selected':'')+'>'+esc(o.l)+'</option>').join('');
   const byPay=S.group==='pay';$('gCat').setAttribute('aria-pressed',!byPay);$('gPay').setAttribute('aria-pressed',byPay);
-  $('ledTitle').textContent=y+' running ledger'+(byPay?' by card':'');
+  $('yTable').className=per[0]==='Y'?'heat':'mtab';
+  if(per[0]==='Y')return renderYear(per.slice(1),byPay);
+  const ym=per,days=dim(ym),list=inYM(ym),tot={},cnt={},dt=Array(days+1).fill(0);
+  for(const i of list){dt[+i.date.slice(8)]+=+i.amount||0;
+    if(byPay){const k=i.paidWith||'Not set';tot[k]=(tot[k]||0)+(+i.amount||0);cnt[k]=(cnt[k]||0)+1}
+    else for(const p of parts(i)){tot[p.category]=(tot[p.category]||0)+(+p.amount||0);cnt[p.category]=(cnt[p.category]||0)+1}}
+  const total=list.reduce((a,i)=>a+(+i.amount||0),0),rows=Object.entries(tot).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...rows.map(r=>r[1]));
+  const prev=byPay?payTotals(shiftYM(ym,-1)):catTotals(shiftYM(ym,-1));
+  $('ledTitle').textContent=mLabel(ym)+' by '+(byPay?'card':'category');
+  $('ledSub').textContent=list.length?list.length+' expense'+(list.length>1?'s':'')+' · '+fmt(total)+' total. Tap a row to see its expenses below.':'No expenses in '+mLabel(ym)+' yet.';
+  const dmax=Math.max(1,...dt),tk=new Set([1,8,15,22,days]);
+  $('yBars').innerHTML=dt.slice(1).map((v,k)=>'<div class="'+(ym+'-'+pad(k+1)===TODAY?'cur':'')+'" title="'+esc(MON[+ym.slice(5)-1]+' '+(k+1)+': '+fmt(v))+'"><i style="height:'+(v/dmax*85).toFixed(1)+'%"></i>'+(tk.has(k+1)?k+1:'&nbsp;')+'</div>').join('');
+  $('yHead').innerHTML='<tr><th>'+(byPay?'Card':'Category')+'</th><th class="num">Spent</th><th>Share</th><th class="num xs">Expenses</th><th class="num xs">vs '+MON[+shiftYM(ym,-1).slice(5)-1]+'</th></tr>';
+  $('yBody').innerHTML=rows.map(([k,v])=>{const o=prev[k]||0,d=v-o;return '<tr class="pick" data-pick="'+esc(k)+'" tabindex="0"><td>'+esc(k)+(!byPay&&isFixed(k)?' <span class="tag fix">fixed</span>':'')+'</td><td class="num"><b>'+fmt(v)+'</b></td><td><span class="share" style="width:'+Math.max(2,v/max*(innerWidth<600?60:120)).toFixed(0)+'px"></span>'+Math.round(v/total*100)+'%</td><td class="num xs">'+cnt[k]+'</td><td class="xs num '+(d>0.5?'bad':d<-0.5?'ok':'')+'">'+(Math.abs(d)<0.5?'–':(d>0?'▲ +':'▼ −')+fmt(Math.abs(d)))+'</td></tr>'}).join('')||'<tr><td colspan="5" class="muted">No expenses in '+esc(mLabel(ym))+' yet.</td></tr>';
+  $('yFoot').innerHTML=rows.length?'<tr><td>Total</td><td class="num">'+fmt(total)+'</td><td>100%</td><td class="num xs">'+list.length+'</td><td class="xs"></td></tr>':'';
+  renderSearch();
+}
+function renderYear(y,byPay){
+  $('ledTitle').textContent=y+' running ledger'+(byPay?' by card':'');$('ledSub').textContent='Each month’s spending '+(byPay?'per card':'per category')+'. Pick a month above to see it on its own.';
   const keys=byPay?cards().concat(['Not set']):cats(),grid={},mt=Array(12).fill(0);
   for(const i of all()){if(!i.date?.startsWith(y))continue;const m=+i.date.slice(5,7)-1;
     if(byPay){(grid[i.paidWith||'Not set']??=Array(12).fill(0))[m]+=+i.amount||0}else for(const p of parts(i))(grid[p.category]??=Array(12).fill(0))[m]+=+p.amount||0;
@@ -1099,7 +1123,9 @@ const drop=$('drop');
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
 drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
 drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)readReceipt(f)});
-$('ySel').addEventListener('change',renderLedger);
+$('ySel').addEventListener('change',()=>{$('dSel').value=$('ySel').value;$('qCat').value='';$('qPay').value='';renderLedger()});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-pick]');if(!r)return;const k=r.dataset.pick;if(S.group==='pay'){$('qPay').value=k;$('qCat').value=''}else{$('qCat').value=k;$('qPay').value=''}renderSearch();$('qText').closest('.filters').scrollIntoView({behavior:'smooth',block:'start'})});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-pick]'))e.target.click()});
 ['dSel','qCat','qPay'].forEach(id=>$(id).addEventListener('change',renderSearch));
 let qt;$('qText').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderSearch,150)});
 $('gCat').onclick=()=>{S.group='cat';renderLedger()};$('gPay').onclick=()=>{S.group='pay';renderLedger()};
