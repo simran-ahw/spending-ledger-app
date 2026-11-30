@@ -374,8 +374,6 @@ pre,.scroll{overflow-x:auto}
       <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
     </details>
   </div>
-  <h3 style="margin-top:28px">All expenses this month</h3>
-  <div class="scroll tablecard" style="margin-top:10px"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Payee</th><th>Card</th><th class="num">Amount</th></tr></thead><tbody id="rList"></tbody></table></div>
 </div></section>
 
 <!-- SETTINGS -->
@@ -1099,7 +1097,6 @@ function renderReport(){
   const months=Array.from({length:12},(_,k)=>shiftYM(m,k-11)),tots=months.map(catTotals);
   $('trends').innerHTML=cats().map(c=>{const v=tots.map(t=>t[c]||0);if(!v.some(Boolean))return '';const mx=Math.max(...v),prev=v.slice(8,11).filter(Boolean),avg=prev.length?prev.reduce((a,b)=>a+b,0)/prev.length:0,p=pct(v[11],avg);
     return '<div class="trend"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(c)+'</span><b class="num">'+fmt(v[11])+'</b></div><div class="muted">'+(p===null?'No recent history':(p>=0?'+':'')+p+'% vs 3-month avg')+'</div><div class="cols">'+v.map((x,k)=>'<i class="'+(k===11?'cur':'')+'" style="height:'+(mx?x/mx*100:0).toFixed(1)+'%" title="'+mLabel(months[k])+': '+esc(fmt(x))+'"></i>').join('')+'</div><div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span>'+MON[+months[0].slice(5)-1]+'</span><span>'+MON[+m.slice(5)-1]+'</span></div></div>'}).join('')||'<p class="muted">Trends appear once you have a few months of entries.</p>';
-  $('rList').innerHTML=inYM(m).sort((a,b)=>a.date.localeCompare(b.date)).map(i=>rowHTML(i,false,'card')).join('')||'<tr><td colspan="5" class="muted">No expenses.</td></tr>';
 }
 function renderSettings(){
   $('demoBtn').textContent=S.demo?'Hide sample data':'Show sample data';
