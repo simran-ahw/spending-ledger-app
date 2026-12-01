@@ -426,13 +426,16 @@ pre,.scroll{overflow-x:auto}
     </div>
     <div class="panel" style="margin-top:20px" id="phonePanel">
       <h2>Connect your phone</h2>
-      <p class="muted" style="margin:4px 0 0">Each bank or card notification on your Android phone is sent here the moment it arrives. Claude logs the purchase and you get a notification.</p>
+      <p class="muted" style="margin:4px 0 0">Each bank or card notification on your phone (Android or iPhone) is sent here the moment it arrives. Claude logs the purchase and you get a notification.</p>
       <details class="box" id="phoneBox">
         <summary>Link, setup and alerts <span class="opt" id="phoneSum">Optional</span></summary>
         <label for="pUrl">Your private phone link</label>
         <div class="urlrow"><input id="pUrl" readonly><button type="button" id="pCopy">Copy</button></div>
         <p class="muted" style="margin:6px 0 0">Anyone with this link can add expenses to your ledger — keep it to yourself. <button type="button" class="link" id="pNew" style="padding:0">Make a new link</button></p>
-        <details class="box" style="background:var(--zone)"><summary>Set up MacroDroid (about 5 minutes)</summary>
+        <details class="box" style="background:var(--zone)" id="phoneSetup"><summary>Set up your phone (about 5 minutes)</summary>
+          <div class="seg" role="group" aria-label="Phone type" style="margin:4px 0 10px"><button type="button" data-os="android" aria-pressed="true">Android</button><button type="button" data-os="ios" aria-pressed="false">iPhone</button></div>
+          <div data-ospane="android">
+          <p class="muted" style="margin:0 0 6px">Uses the free MacroDroid app.</p>
           <ol class="steps">
             <li>In each bank or card app, turn on <b>purchase alerts</b> (minimum $0 if there's an option).</li>
             <li>Install <b>MacroDroid</b> from the Play Store and give it <b>notification access</b> when asked. Turn off battery optimisation for it.</li>
@@ -440,6 +443,21 @@ pre,.scroll{overflow-x:auto}
             <li><b>Action:</b> Web Interactions → HTTP Request. Method <b>POST</b>, URL = your phone link above, content type <b>text/plain</b>. For the body, use the <b>…</b> button to insert the <b>app name</b>, the <b>notification title</b> and the <b>notification text</b>, separated by spaces.</li>
             <li>Save the macro. Your next purchase alert should appear in the app within seconds.</li>
           </ol>
+          </div>
+          <div data-ospane="ios" hidden>
+          <p class="muted" style="margin:0 0 6px">Uses the built-in <b>Shortcuts</b> app. Needs <b>iOS 27 or later</b> (Settings → General → About → iOS Version).</p>
+          <ol class="steps">
+            <li>In each bank or card app, turn on <b>purchase alerts</b> as push notifications (minimum $0 if there's an option), and allow its notifications in Settings → Notifications.</li>
+            <li>Tap <b>Copy</b> above to copy your phone link.</li>
+            <li>Open <b>Shortcuts</b> → <b>Automation</b> tab → <b>+</b> → <b>Notification</b>.</li>
+            <li>Tap <b>App</b> and choose your bank or card app. Optional: add a filter such as <i>Message contains "$"</i> so only purchase alerts are sent. Choose <b>Run Immediately</b> and turn off <b>Notify When Run</b>, then tap <b>Next</b>.</li>
+            <li>Tap <b>New Blank Automation</b>, then add the action <b>Get Contents of URL</b>. Tap the URL field and paste your phone link.</li>
+            <li>Tap the <b>›</b> arrow on the action to show more: set <b>Method</b> to <b>POST</b> and <b>Request Body</b> to <b>JSON</b>.</li>
+            <li>Add a field: key <b>title</b>, type Text, value = the <b>Notification</b> variable's <b>Title</b> (tap the value, pick <i>Shortcut Input</i> or <i>Notification</i>, then choose Title). Add a second field: key <b>text</b>, value = its <b>Message</b>.</li>
+            <li>Tap <b>Done</b>. Repeat for each bank or card app. Your next purchase alert should appear in the app within seconds.</li>
+          </ol>
+          <p class="muted" style="margin:6px 0 0">iPhone sometimes skips a notification without telling you, so check <b>Recently received</b> below and add any missing purchase by hand. On iOS 26 or older there's no notification trigger: use a <b>Message</b> automation if your bank sends purchase texts, or the <b>Transaction</b> automation (Apple Pay taps only).</p>
+          </div>
         </details>
         <h3 style="margin-top:18px">Recently received</h3>
         <ul class="rlist log" id="pLog"><li class="muted">Nothing received yet.</li></ul>
@@ -638,7 +656,7 @@ $('pNew').onclick=async()=>{const b=$('pNew');if(!b.dataset.sure){b.dataset.sure
   const tok=[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');
   const {error}=await sb.from('settings').update({ingest_token:tok}).eq('user_id',uid);
   delete b.dataset.sure;b.textContent='Make a new link';
-  if(error){status('Couldn’t make a new link. Try again.');return}ingestToken=tok;renderSettings();status('New link made — paste it into your MacroDroid macro.',6000)};
+  if(error){status('Couldn’t make a new link. Try again.');return}ingestToken=tok;renderSettings();status('New link made — paste it into your MacroDroid macro or iPhone shortcut.',6000)};
 async function loadIngestLog(){
   if(!uid)return;const {data}=await sb.from('ingest_log').select('received_at,raw,result').eq('user_id',uid).order('received_at',{ascending:false}).limit(8);
   {const e=$('phoneSum');const on=!!(data&&data.length);e.textContent=on?'Connected':'Optional';e.classList.toggle('ok',on)}
@@ -1215,6 +1233,11 @@ window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
 $('fDate').value=TODAY;$('pDay').value=TODAY;$('title').textContent='Spending ledger '+TODAY.slice(0,4);
 route();render();connect();
 }
+
+// Phone setup: Android / iPhone tabs, opening on the one that matches this device
+function setOS(os){document.querySelectorAll('[data-os]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.os===os)));document.querySelectorAll('[data-ospane]').forEach(p=>p.hidden=p.dataset.ospane!==os)}
+document.querySelectorAll('[data-os]').forEach(b=>b.addEventListener('click',()=>setOS(b.dataset.os)));
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))setOS('ios');
 </script>
 </body>
 </html>
