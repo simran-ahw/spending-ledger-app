@@ -148,11 +148,22 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:13px;ove
 .pie li .num{margin-left:auto;padding-left:8px}
 .ok{color:var(--ok)}.bad{color:var(--hot)}
 .wk td,.wk th{white-space:nowrap}
+.ob-list{list-style:none;margin:12px 0 0;padding:0}
+.ob-list li{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:12px;row-gap:6px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.ob-list li:first-child{border-top:0}
+.ob-list .ck{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-size:14px;color:transparent}
+.ob-list li.done .ck{background:var(--ok);border-color:var(--ok);color:#fff}
+.ob-list li.done b{color:var(--mut);text-decoration:line-through;font-weight:500}
+.ob-list .ck{margin-top:1px}.ob-list .acts{grid-column:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ob-list .acts button:not(.link){min-height:38px;padding:6px 16px}.ob-list .acts:empty{display:none}
+.ob-bar{height:8px;border-radius:99px;background:var(--zone);overflow:hidden;margin-top:10px}.ob-bar i{display:block;height:100%;background:var(--cobi);border-radius:99px}
+@media(prefers-reduced-motion:no-preference){.ob-bar i{transition:width .4s}}
+#qs .panel{text-align:start}#qs .panel h1,#qs .panel>p:first-of-type{text-align:center}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
 .gate .panel{max-width:420px;width:100%;text-align:center;padding:32px 26px}
 .gate img{width:72px;height:72px;border-radius:18px;box-shadow:var(--sh)}
 .gbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:22px;min-height:50px;font-weight:600}
-body.gated>header,body.gated>main,body.gated #status{display:none}
+body.gated>header,body.gated>main,body.gated #status,body.qs>header,body.qs>main,body.qs #status{display:none}
 .streak{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center}
 .streak .flame{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--soft)}
 .streak .flame svg{width:32px;height:32px}
@@ -217,6 +228,18 @@ pre,.scroll{overflow-x:auto}
     <div id="gateSetup" hidden><p>This copy of the app isn't connected to its database yet. Fill in <code>config.js</code> (see the setup guide).</p></div>
   </div>
 </div>
+<div class="gate" id="qs" hidden>
+  <form class="panel" id="qsForm" novalidate>
+    <h1 style="font-size:26px;margin:0">Welcome! One quick step</h1>
+    <p class="muted">Tell us your monthly income and how much you'd like to save. This powers your daily allowance, month-end projection and savings insights.</p>
+    <label for="qsInc">Monthly take-home income</label><input type="number" id="qsInc" min="0" step="1" inputmode="decimal" placeholder="e.g. 4500">
+    <label for="qsTgt">Monthly savings target</label><input type="number" id="qsTgt" min="0" step="1" inputmode="decimal" placeholder="e.g. 600">
+    <label for="qsCur">Currency</label><select id="qsCur"><option>CAD</option><option>USD</option><option>EUR</option><option>GBP</option><option>INR</option><option>AUD</option></select>
+    <p class="muted" id="qsPrev" aria-live="polite" style="min-height:1.5em;margin:12px 0 0"></p>
+    <button class="pri" type="submit" style="width:100%;margin-top:14px">Continue</button>
+    <p style="text-align:center;margin:8px 0 0"><button type="button" class="link" id="qsSkip">Skip for now</button></p>
+  </form>
+</div>
 <header class="strip"><div class="wrap">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h1 id="title">Spending ledger</h1><button type="button" id="installBtn" class="pri" hidden>Install app</button></div>
   <div class="kpis">
@@ -240,6 +263,11 @@ pre,.scroll{overflow-x:auto}
 <main>
 <!-- OVERVIEW -->
 <section id="v-overview" class="band" hidden><div class="wrap">
+  <div class="panel" id="obCard" style="margin-bottom:20px" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><div><h2 style="margin:0">Finish setting up</h2><p class="muted" id="obProg" style="margin:2px 0 0"></p></div><button type="button" class="link" id="obHide">Hide</button></div>
+    <div class="ob-bar" aria-hidden="true"><i id="obBar"></i></div>
+    <ul class="ob-list" id="obList"></ul>
+  </div>
   <div class="panel streak" id="streakCard" style="margin-bottom:20px">
     <div class="flame" id="sFlame"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.5-1.5 5.2-1.5 7.8 0 1.4.9 2.4 2 2.4 1.5 0 2.4-1.3 2-3.6 2.6 1.9 4 4.6 4 7.2A6.5 6.5 0 0 1 12 22a6.5 6.5 0 0 1-6.5-6.2C5.5 10.6 10.5 8 12 2z"/></svg></div>
     <div><div class="big" id="sNum" style="margin:0">0-day streak</div><p class="muted" id="sSub" style="margin:2px 0 0"></p><div class="badges" id="sBadges"></div></div>
@@ -377,7 +405,7 @@ pre,.scroll{overflow-x:auto}
 <section id="v-settings" class="band" hidden><div class="wrap grid2">
   <form class="panel" id="setForm" novalidate>
     <h2>Budget</h2>
-    <p class="muted" style="margin:4px 0 0">Tap a section to open it. Only income and savings target are recommended; the rest is optional.</p>
+    <p class="muted" style="margin:4px 0 0">Tap a section to open it. Only income and savings target are recommended; the rest is optional. <button type="button" class="link" id="obRedo" style="padding:0">Redo setup</button></p>
     <details class="box" id="incomeBox">
       <summary>Income and savings target <span class="opt" id="incSum">Recommended</span></summary>
       <p class="muted" style="margin-top:0">Powers your daily allowance, month-end projection and savings insights.</p>
@@ -584,7 +612,7 @@ async function start(user){
     const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Toronto';
     if(!srow){S.settings=withDefaults({tz});const {data:ins,error}=await sb.from('settings').insert({user_id:uid,data:S.settings}).select('ingest_token').single();if(error)throw error;ingestToken=ins.ingest_token}
     else{S.settings=withDefaults(srow.data);ingestToken=srow.ingest_token;if(S.settings.tz!==tz){S.settings.tz=tz;putSettings().catch(()=>{})}}
-    S.items=(rows||[]).map(rowToItem);clearTimeout(t);status('');S.loaded=true;cacheSave();render();
+    S.items=(rows||[]).map(rowToItem);clearTimeout(t);status('');S.loaded=true;cacheSave();render();initOnboard();
   }catch(e){clearTimeout(t);status('Couldn’t load your ledger. Check your connection and reopen the app.');return}
   subscribe();afterLoad();
 }
@@ -657,7 +685,7 @@ $('pNew').onclick=async()=>{const b=$('pNew');if(!b.dataset.sure){b.dataset.sure
   if(error){status('Couldn’t make a new link. Try again.');return}ingestToken=tok;renderSettings();status('New link made — paste it into your MacroDroid macro or iPhone shortcut.',6000)};
 async function loadIngestLog(){
   if(!uid)return;const {data}=await sb.from('ingest_log').select('received_at').eq('user_id',uid).limit(1);
-  {const e=$('phoneSum');const on=!!(data&&data.length);e.textContent=on?'Connected':'Optional';e.classList.toggle('ok',on)}
+  {const e=$('phoneSum');const on=!!(data&&data.length);phoneOn=on;renderOnboard();e.textContent=on?'Connected':'Optional';e.classList.toggle('ok',on)}
 }
 
 /* ---------- notifications ---------- */
@@ -668,7 +696,7 @@ async function pushState(){
   if(Notification.permission==='denied')return 'blocked';
   try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();return sub?'on':'off'}catch{return 'off'}
 }
-async function renderPush(){const st=await pushState();
+async function renderPush(){const st=await pushState();pushOn=st;renderOnboard();
   $('nEnable').hidden=st==='on'||st==='unsupported';
   nStat(st==='on'?'Notifications are on for this device.':st==='blocked'?'Notifications are blocked for this site. Allow them in Chrome’s site settings, then reopen the app.':st==='unsupported'?'This browser can’t receive notifications. On Android use Chrome; on iPhone, add the app to your Home Screen first.':'Get alerts on this device even when the app is closed.')}
 $('nEnable').onclick=async()=>{
@@ -1020,7 +1048,7 @@ function render(){
   $('mHead').textContent=mLabel(thisYM)+' vs your limits';$('mSub').textContent=Object.keys(eff().limits||{}).length?'Bars fill toward each category’s monthly limit: amber from 80%, orange when over.':'No limits set yet — add them in Settings to track each category.';
   limitMeters(thisYM,$('mMeters'));
   $('recent').innerHTML=items.slice().sort((a,b)=>(b.date+(b.created||0)).localeCompare(a.date+(a.created||0))).slice(0,8).map(i=>rowHTML(i,true)).join('')||'<tr><td colspan="5" class="muted">No entries yet.</td></tr>';
-  renderOverview();renderLedger();renderReport();renderSettings();
+  renderOverview();renderLedger();renderReport();renderSettings();renderOnboard();
 }
 function years(){const ys=new Set([TODAY.slice(0,4)]);for(const i of all())if(i.date)ys.add(i.date.slice(0,4));return [...ys].sort().reverse()}
 function monthsWithData(){const ms=new Set([thisYM,lastYM]);for(const i of all())if(i.date)ms.add(i.date.slice(0,7));return [...ms].sort().reverse()}
@@ -1200,9 +1228,10 @@ $('setForm').addEventListener('submit',async e=>{
   e.preventDefault();const s=S.settings;s.income=+$('sInc').value||0;s.target=+$('sTgt').value||0;s.currency=$('sCur').value;
   s.mandatory=[...$('sCats').querySelectorAll('input:checked')].map(x=>x.value);
   s.limits={};for(const inp of $('sLims').querySelectorAll('[data-lim]')){const v=parseFloat(inp.value);if(v>0)s.limits[inp.dataset.lim]=Math.round(v)}
+  if(catsSeen)obMark('cats');if(Object.keys(s.limits).length)obMark('limits');
   document.activeElement.blur();try{await putSettings();status('Settings saved.',2500)}catch{status('Settings didn’t save. Please try again.')}
 });
-$('addCat').onclick=()=>{const v=$('sNew').value.trim();if(v&&!S.settings.cats.includes(v)){S.settings.cats.push(v);$('sNew').value='';document.activeElement.blur();renderSettings();putSettings().catch(()=>{})}};
+$('addCat').onclick=()=>{const v=$('sNew').value.trim();if(v&&!S.settings.cats.includes(v)){S.settings.cats.push(v);obMark('cats');$('sNew').value='';document.activeElement.blur();renderSettings();putSettings().catch(()=>{})}};
 $('addCard').onclick=()=>{const v=$('sNewCard').value.trim();if(v&&!S.settings.cards.includes(v)){S.settings.cards.push(v);$('sNewCard').value='';document.activeElement.blur();renderSettings();putSettings().catch(()=>{})}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-collapse]');if(!b)return;const d=b.closest('details');if(!d)return;d.open=false;const sm=d.querySelector('summary');if(sm.getBoundingClientRect().top<0)sm.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});sm.focus({preventScroll:true})});
 $('sugBtn').onclick=()=>{const sug=suggestLimits();let n=0;for(const inp of $('sLims').querySelectorAll('[data-lim]'))if(sug[inp.dataset.lim]){inp.value=sug[inp.dataset.lim];n++}$('sugBtn').textContent=n?'Filled '+n+' — review, then Save settings':'Not enough history yet (needs a past month)'};
@@ -1226,6 +1255,69 @@ $('copyR').onclick=async()=>{
 function route(){const V=['overview','add','ledger','report','settings'],v=(location.hash||'#overview').slice(1);const ok=V.includes(v)?v:'overview';for(const k of V)$('v-'+k).hidden=k!==ok;for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok);if(ok==='overview')requestAnimationFrame(()=>{drawDaily();drawAllow()});if(ok==='report'){$('rSel').value=thisYM;renderReport()}}
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
 $('fDate').value=TODAY;$('pDay').value=TODAY;$('title').textContent='Spending ledger '+TODAY.slice(0,4);
+/* ---------- onboarding: quick start + "Finish setting up" checklist ---------- */
+let phoneOn=false,pushOn='off',catsSeen=false;
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_ANDROID=/Android/i.test(navigator.userAgent);
+const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const OB=()=>S.settings.onboard||{};
+// Record each step once, with a timestamp, so drop-off can be measured later from the settings table.
+function obMark(k,v){const o={...OB()};if(o[k]&&v===undefined)return;o[k]=v??new Date().toISOString();S.settings.onboard=o}
+function obSave(){putSettings().catch(()=>status('Couldn’t save that. Please try again.'))}
+function initOnboard(){
+  if(!S.settings.onboard){
+    // People who were using the app before onboarding existed skip it.
+    if(+S.settings.income>0||S.items.length){S.settings.onboard={done:new Date().toISOString(),existing:true};putSettings().catch(()=>{});return}
+    S.settings.onboard={started:new Date().toISOString()};putSettings().catch(()=>{});
+  }
+  if(!OB().income&&!OB().skippedIncome&&!OB().done)showQS();
+  renderOnboard();
+}
+function showQS(){const s=S.settings;$('qsInc').value=s.income||'';$('qsTgt').value=s.target||'';$('qsCur').value=s.currency||'CAD';qsPreview();document.body.classList.add('qs');$('qs').hidden=false;setTimeout(()=>$('qsInc').focus(),50)}
+function hideQS(){document.body.classList.remove('qs');$('qs').hidden=true;location.hash='overview';route()}
+function qsPreview(){const inc=+$('qsInc').value||0,t=+$('qsTgt').value||0,c=$('qsCur').value,f=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:c,maximumFractionDigits:0}).format(n);
+  $('qsPrev').textContent=!inc?'':t>inc?'Your savings target is more than your income.':'That leaves '+f(inc-t)+' a month to spend, about '+f((inc-t)/30)+' a day.'}
+['qsInc','qsTgt','qsCur'].forEach(id=>$(id).addEventListener('input',qsPreview));
+$('qsForm').addEventListener('submit',e=>{e.preventDefault();const inc=+$('qsInc').value||0,t=+$('qsTgt').value||0;
+  if(!(inc>0)){$('qsPrev').textContent='Enter your monthly income to continue, or tap Skip for now.';$('qsInc').focus();return}
+  if(t>inc){$('qsTgt').focus();return}
+  Object.assign(S.settings,{income:inc,target:t,currency:$('qsCur').value});obMark('income');obSave();hideQS();status('Saved. A few optional steps are below.',4000)});
+$('qsSkip').onclick=()=>{obMark('skippedIncome');obSave();hideQS()};
+$('obRedo').onclick=()=>{S.settings.onboard={started:new Date().toISOString(),redo:true};obSave();showQS()};
+$('catsBox').addEventListener('toggle',()=>{if($('catsBox').open)catsSeen=true});
+
+function obSteps(){
+  const s=S.settings,o=OB(),hasLim=Object.values(s.limits||{}).some(v=>+v>0);
+  const dev=IS_IOS?'iPhone':IS_ANDROID?'Android phone':'phone';
+  const pushSub=IS_IOS&&!STANDALONE?'On iPhone, first add the app to your Home Screen: tap Share, then Add to Home Screen, and open it from there.':pushOn==='blocked'?'Notifications are blocked for this site — allow them in your browser’s site settings.':pushOn==='unsupported'?'This browser can’t receive notifications.':'Purchase alerts, limit warnings, an evening summary and a Monday check-in.';
+  return [
+    {k:'income',t:'Add income and savings target',d:'Powers your daily allowance and savings insights.',done:+s.income>0,go:'incomeBox'},
+    {k:'cats',t:'Pick your categories',d:'Remove ones you don’t use, add your own, and tick the fixed ones (like rent).',done:!!o.cats,go:'catsBox',ok:'They look right'},
+    {k:'limits',t:'Set monthly spending limits',d:'Optional caps for the categories you want to cut back on.',done:hasLim||!!o.limits,go:'limitsBox',ok:'Skip'},
+    {k:'capture',t:'Connect your '+dev+' or add expenses yourself',d:'Let bank alerts add purchases automatically, or scan receipts and type them in.',done:phoneOn||!!o.capture,go:'phoneBox',ok:'I’ll add manually',okV:'manual'},
+    {k:'push',t:'Turn on notifications',d:pushSub,done:pushOn==='on'||!!o.push,go:'nEnable',ok:pushOn==='unsupported'||pushOn==='blocked'?'Skip':null}
+  ];
+}
+function renderOnboard(){
+  const card=$('obCard');if(!card)return;const o=OB();
+  if(!S.loaded||!S.settings.onboard||o.done||o.hidden||S.demo){card.hidden=true;return}
+  const st=obSteps(),n=st.filter(x=>x.done).length;
+  if(n===st.length){obMark('done');obSave();card.hidden=true;status('You’re all set up. Nice work!',4000);return}
+  card.hidden=false;
+  $('obProg').textContent=n+' of '+st.length+' done';$('obBar').style.width=(n/st.length*100)+'%';
+  $('obList').innerHTML=st.map((x,i)=>'<li class="'+(x.done?'done':'')+'"><span class="ck" aria-hidden="true">✓</span><span><b>'+esc(x.t)+'</b><br><span class="muted">'+esc(x.d)+'</span><span class="sr-only">'+(x.done?' (done)':'')+'</span></span>'+
+    (x.done?'':'<span class="acts"><button type="button" data-obgo="'+i+'">'+(x.k==='push'&&pushOn==='off'&&!(IS_IOS&&!STANDALONE)?'Turn on':'Open')+'</button>'+(x.ok?'<button type="button" class="link" data-obok="'+i+'">'+esc(x.ok)+'</button>':'')+'</span>')+'</li>').join('');
+}
+$('obList').addEventListener('click',e=>{
+  const st=obSteps(),g=e.target.closest('[data-obgo]'),k=e.target.closest('[data-obok]');
+  if(k){const x=st[+k.dataset.obok];obMark(x.k,x.okV||undefined);obSave();renderOnboard();return}
+  if(!g)return;const x=st[+g.dataset.obgo];
+  if(x.k==='push'&&!(IS_IOS&&!STANDALONE)&&pushOn==='off'){$('nEnable').click();return}
+  location.hash='settings';route();const el=$(x.go);if(el.tagName==='DETAILS'){el.open=true;if(x.k==='cats')catsSeen=true}
+  requestAnimationFrame(()=>el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));
+});
+$('obHide').onclick=()=>{obMark('hidden');obSave();renderOnboard();status('Hidden. You can finish setup any time in Settings.',4000)};
+
 route();render();connect();
 }
 
