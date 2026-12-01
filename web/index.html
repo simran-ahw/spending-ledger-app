@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Spending ledger</title>
+<title>Financial tracker</title>
+<meta name="apple-mobile-web-app-title" content="Fin Tracker">
+<meta name="application-name" content="Financial tracker">
 <meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Track spending automatically and build better habits.">
@@ -225,7 +227,7 @@ pre,.scroll{overflow-x:auto}
 <div class="gate" id="gate" hidden>
   <div class="panel">
     <img src="icons/icon-192.png" alt="">
-    <h1 style="font-size:28px;margin-top:16px">Spending ledger</h1>
+    <h1 style="font-size:28px;margin-top:16px">Financial tracker</h1>
     <div id="gateSignin" hidden>
       <p class="muted" style="font-size:16px">Track every purchase automatically, see where your money goes, and build better habits.</p>
       <button class="gbtn pri" id="googleBtn" type="button"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg>Continue with Google</button>
@@ -247,7 +249,7 @@ pre,.scroll{overflow-x:auto}
   </form>
 </div>
 <header class="strip"><div class="wrap">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h1 id="title">Spending ledger</h1><button type="button" id="installBtn" class="pri" hidden>Install app</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h1 id="title">Financial tracker</h1><button type="button" id="installBtn" class="pri" hidden>Install app</button></div>
   <div class="kpis">
     <div class="kpi"><span>Today</span><b id="kToday">–</b></div>
     <div class="kpi"><span id="kMonthL">This month</span><b id="kMonth">–</b></div>
@@ -1288,7 +1290,7 @@ $('copyR').onclick=async()=>{
 };
 function route(){const V=['overview','add','ledger','report','settings'],v=(location.hash||'#overview').slice(1);const ok=V.includes(v)?v:'overview';for(const k of V)$('v-'+k).hidden=k!==ok;for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok);if(ok==='overview')requestAnimationFrame(()=>{drawDaily();drawAllow()});if(ok==='report'){$('rSel').value=thisYM;renderReport()}}
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
-$('fDate').value=TODAY;$('pDay').value=TODAY;$('title').textContent='Spending ledger '+TODAY.slice(0,4);
+$('fDate').value=TODAY;$('pDay').value=TODAY;$('title').textContent='Financial tracker '+TODAY.slice(0,4);
 /* ---------- settings: show Save only when something changed ---------- */
 let setDirty=false,setSnap='';
 function formState(){return JSON.stringify([$('sInc').value,$('sTgt').value,$('sCur').value,[...$('sCats').querySelectorAll('input:checked')].map(x=>x.value),[...$('sLims').querySelectorAll('[data-lim]')].map(i=>i.value)])}
