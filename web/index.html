@@ -456,11 +456,9 @@ pre,.scroll{overflow-x:auto}
             <li>Add a field: key <b>title</b>, type Text, value = the <b>Notification</b> variable's <b>Title</b> (tap the value, pick <i>Shortcut Input</i> or <i>Notification</i>, then choose Title). Add a second field: key <b>text</b>, value = its <b>Message</b>.</li>
             <li>Tap <b>Done</b>. Repeat for each bank or card app. Your next purchase alert should appear in the app within seconds.</li>
           </ol>
-          <p class="muted" style="margin:6px 0 0">iPhone sometimes skips a notification without telling you, so check <b>Recently received</b> below and add any missing purchase by hand. On iOS 26 or older there's no notification trigger: use a <b>Message</b> automation if your bank sends purchase texts, or the <b>Transaction</b> automation (Apple Pay taps only).</p>
+          <p class="muted" style="margin:6px 0 0">iPhone sometimes skips a notification without telling you, so if a purchase doesn't show up in your Ledger, add it by hand. On iOS 26 or older there's no notification trigger: use a <b>Message</b> automation if your bank sends purchase texts, or the <b>Transaction</b> automation (Apple Pay taps only).</p>
           </div>
         </details>
-        <h3 style="margin-top:18px">Recently received</h3>
-        <ul class="rlist log" id="pLog"><li class="muted">Nothing received yet.</li></ul>
         <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
       </details>
     </div>
@@ -658,11 +656,8 @@ $('pNew').onclick=async()=>{const b=$('pNew');if(!b.dataset.sure){b.dataset.sure
   delete b.dataset.sure;b.textContent='Make a new link';
   if(error){status('Couldn’t make a new link. Try again.');return}ingestToken=tok;renderSettings();status('New link made — paste it into your MacroDroid macro or iPhone shortcut.',6000)};
 async function loadIngestLog(){
-  if(!uid)return;const {data}=await sb.from('ingest_log').select('received_at,raw,result').eq('user_id',uid).order('received_at',{ascending:false}).limit(8);
+  if(!uid)return;const {data}=await sb.from('ingest_log').select('received_at').eq('user_id',uid).limit(1);
   {const e=$('phoneSum');const on=!!(data&&data.length);e.textContent=on?'Connected':'Optional';e.classList.toggle('ok',on)}
-  if(!data||!data.length)return;
-  $('pLog').innerHTML=data.map(r=>{const res=r.result||{},st=res.error?'<span class="bad">Couldn’t process</span>':res.added?'<span class="ok">Saved as an expense</span>':'<span class="muted">Not a purchase</span>';
-    return '<li><b>'+esc(new Date(r.received_at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</b> · '+st+'<br><span class="muted">'+esc(String(r.raw).slice(0,140))+'</span></li>'}).join('');
 }
 
 /* ---------- notifications ---------- */
