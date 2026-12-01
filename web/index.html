@@ -159,6 +159,12 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:13px;ove
 @media(prefers-reduced-motion:no-preference){.ob-bar i{transition:width .4s}}
 #qs .panel{text-align:start}#qs .panel h1,#qs .panel>p:first-of-type{text-align:center}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.savebar{position:fixed;z-index:20;left:50%;bottom:24px;transform:translateX(-50%);width:min(92vw,520px);display:flex;align-items:center;gap:8px;background:var(--card);padding:10px 10px 10px 16px;border-radius:14px;box-shadow:0 8px 30px light-dark(rgba(17,24,39,.18),rgba(0,0,0,.55));border:1px solid var(--line)}
+.savebar[hidden]{display:none}
+body.dirty main{padding-bottom:96px}
+.savebar span{flex:1 1 auto;font-weight:500}.savebar button{min-height:40px}
+@media(max-width:760px){.savebar{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:no-preference){.savebar{animation:sbIn .25s ease-out}@keyframes sbIn{from{opacity:0;transform:translate(-50%,12px)}}}
 .gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
 .gate .panel{max-width:420px;width:100%;text-align:center;padding:32px 26px}
 .gate img{width:72px;height:72px;border-radius:18px;box-shadow:var(--sh)}
@@ -437,7 +443,11 @@ pre,.scroll{overflow-x:auto}
       <div class="row" style="margin-top:4px"><div><label for="sNewCard">Add a card</label><input id="sNewCard" maxlength="30"></div><div style="display:flex;align-items:end"><button type="button" id="addCard">Add</button></div></div>
       <div class="collapse"><button type="button" data-collapse aria-label="Collapse this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Collapse</button></div>
     </details>
-    <button class="pri" type="submit" style="margin-top:18px">Save settings</button>
+    <div class="savebar" id="saveBar" role="region" aria-label="Unsaved changes" hidden>
+      <span>You have unsaved changes</span>
+      <button type="button" class="link" id="setDiscard">Discard</button>
+      <button class="pri" type="submit">Save</button>
+    </div>
   </form>
   <div>
     <div class="panel">
@@ -1147,12 +1157,13 @@ function renderSettings(){
   $('pUrl').value=ingestUrl();
   {const n=s.notify||{};$('nPurchase').checked=!!n.purchase;$('nLimits').checked=!!n.limits;$('nDaily').checked=!!n.daily;$('nWeekly').checked=!!n.weekly;$('nHour').value=String(n.dailyHour??20)}
   renderStreak();
-  if(document.activeElement&&$('setForm').contains(document.activeElement))return;
+  if(setDirty||document.activeElement&&$('setForm').contains(document.activeElement))return;
   $('sInc').value=s.income||'';$('sTgt').value=s.target||'';$('sCur').value=s.currency||'CAD';
   $('sCats').innerHTML=s.cats.map(c=>'<label class="chip"><input type="checkbox" value="'+esc(c)+'"'+((s.mandatory||[]).includes(c)?' checked':'')+'>'+esc(c)+'</label>').join('');
   {const n=Object.values(S.settings.limits||{}).filter(v=>+v>0).length;$('limSum').textContent=n?n+' set':'Optional'}
   {const inc=+S.settings.income||0,t=+S.settings.target||0,e=$('incSum');e.textContent=inc?fmt(inc).replace(/\.00$/,'')+(t?' · '+fmt(t).replace(/\.00$/,'')+' target':''):'Not set';e.classList.toggle('todo',!inc)}
   {const lims=S.settings.limits||{},sug=suggestLimits();$('sLims').innerHTML='<div class="row">'+cats().map(c=>'<div><label for="lim-'+esc(c.replace(/[^A-Za-z0-9]/g,'_'))+'">'+esc(c)+(isFixed(c)?' <span class="tag fix">fixed</span>':'')+'</label><input type="number" min="0" step="10" inputmode="decimal" data-lim="'+esc(c)+'" id="lim-'+esc(c.replace(/[^A-Za-z0-9]/g,'_'))+'" value="'+(+lims[c]>0?+lims[c]:'')+'" placeholder="'+(sug[c]?'Suggested '+sug[c]:'No limit')+'"></div>').join('')+'</div>'}
+  setSnap=formState();
   $('sCards').innerHTML=s.cards.map(c=>'<span class="chip">'+esc(c)+'<button type="button" data-rmcard="'+esc(c)+'" aria-label="Remove '+esc(c)+'">✕</button></span>').join('');
 }
 
@@ -1232,12 +1243,12 @@ $('setForm').addEventListener('submit',async e=>{
   s.mandatory=[...$('sCats').querySelectorAll('input:checked')].map(x=>x.value);
   s.limits={};for(const inp of $('sLims').querySelectorAll('[data-lim]')){const v=parseFloat(inp.value);if(v>0)s.limits[inp.dataset.lim]=Math.round(v)}
   if(catsSeen)obMark('cats');if(Object.keys(s.limits).length)obMark('limits');
-  document.activeElement.blur();try{await putSettings();status('Settings saved.',2500)}catch{status('Settings didn’t save. Please try again.')}
+  document.activeElement.blur();try{setDirty=false;showBar();await putSettings();status('Settings saved.',2500)}catch{status('Settings didn’t save. Please try again.')}
 });
 $('addCat').onclick=()=>{const v=$('sNew').value.trim();if(v&&!S.settings.cats.includes(v)){S.settings.cats.push(v);obMark('cats');$('sNew').value='';document.activeElement.blur();renderSettings();putSettings().catch(()=>{})}};
 $('addCard').onclick=()=>{const v=$('sNewCard').value.trim();if(v&&!S.settings.cards.includes(v)){S.settings.cards.push(v);$('sNewCard').value='';document.activeElement.blur();renderSettings();putSettings().catch(()=>{})}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-collapse]');if(!b)return;const d=b.closest('details');if(!d)return;d.open=false;const sm=d.querySelector('summary');if(sm.getBoundingClientRect().top<0)sm.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});sm.focus({preventScroll:true})});
-$('sugBtn').onclick=()=>{const sug=suggestLimits();let n=0;for(const inp of $('sLims').querySelectorAll('[data-lim]'))if(sug[inp.dataset.lim]){inp.value=sug[inp.dataset.lim];n++}$('sugBtn').textContent=n?'Filled '+n+' — review, then Save settings':'Not enough history yet (needs a past month)'};
+$('sugBtn').onclick=()=>{const sug=suggestLimits();let n=0;for(const inp of $('sLims').querySelectorAll('[data-lim]'))if(sug[inp.dataset.lim]){inp.value=sug[inp.dataset.lim];n++}checkDirty();$('sugBtn').textContent=n?'Filled '+n+' — review, then tap Save':'Not enough history yet (needs a past month)'};
 document.querySelectorAll('[data-pie]').forEach(b=>b.onclick=()=>{S.pie=b.dataset.pie;renderOverview();renderReport()});
 $('pDay').addEventListener('change',renderOverview);
 $('demoBtn').onclick=()=>{if(!isAdmin)return;S.demo=!S.demo;if(S.demo&&!demoItems.length)demoItems=makeDemo();render()};
@@ -1258,6 +1269,21 @@ $('copyR').onclick=async()=>{
 function route(){const V=['overview','add','ledger','report','settings'],v=(location.hash||'#overview').slice(1);const ok=V.includes(v)?v:'overview';for(const k of V)$('v-'+k).hidden=k!==ok;for(const a of document.querySelectorAll('nav a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok);if(ok==='overview')requestAnimationFrame(()=>{drawDaily();drawAllow()});if(ok==='report'){$('rSel').value=thisYM;renderReport()}}
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
 $('fDate').value=TODAY;$('pDay').value=TODAY;$('title').textContent='Spending ledger '+TODAY.slice(0,4);
+/* ---------- settings: show Save only when something changed ---------- */
+let setDirty=false,setSnap='';
+function formState(){return JSON.stringify([$('sInc').value,$('sTgt').value,$('sCur').value,[...$('sCats').querySelectorAll('input:checked')].map(x=>x.value),[...$('sLims').querySelectorAll('[data-lim]')].map(i=>i.value)])}
+function checkDirty(){setDirty=formState()!==setSnap;showBar()}
+function showBar(){$('saveBar').hidden=!setDirty;document.body.classList.toggle('dirty',setDirty)}
+for(const ev of ['input','change'])$('setForm').addEventListener(ev,e=>{if(e.target.closest('#sNew,#sNewCard'))return;checkDirty()});
+$('setDiscard').onclick=()=>{setDirty=false;showBar();document.activeElement.blur();renderSettings();status('Changes discarded.',2500)};
+let lastView=(location.hash||'#overview').slice(1);
+window.addEventListener('hashchange',()=>{const v=(location.hash||'#overview').slice(1);
+  if(lastView==='settings'&&v!=='settings'&&setDirty){
+    if(!confirm('You have unsaved changes in Settings. Leave without saving?')){history.replaceState(null,'','#settings');route();return}
+    setDirty=false;showBar();renderSettings()}
+  lastView=v});
+window.addEventListener('beforeunload',e=>{if(setDirty){e.preventDefault();e.returnValue=''}});
+
 /* ---------- onboarding: quick start + "Finish setting up" checklist ---------- */
 let phoneOn=false,pushOn='off',catsSeen=false;
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
