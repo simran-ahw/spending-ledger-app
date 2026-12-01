@@ -454,6 +454,8 @@ pre,.scroll{overflow-x:auto}
       <h2>Notifications</h2>
       <p class="muted" id="nStat">Get alerts on this device even when the app is closed.</p>
       <button type="button" class="pri" id="nEnable">Turn on notifications</button>
+      <button type="button" id="nTest" hidden>Send a test notification</button>
+      <p class="muted" id="nTestMsg" aria-live="polite" style="margin:8px 0 0"></p>
       <div style="margin-top:12px">
         <label class="tog">Each purchase from your phone<input type="checkbox" id="nPurchase"></label>
         <label class="tog">Category limit warnings<input type="checkbox" id="nLimits"></label>
@@ -668,7 +670,7 @@ async function runRecurring(){
 }
 
 async function checkAdmin(){try{const {data}=await sb.from('app_admins').select('user_id').eq('user_id',uid).maybeSingle();isAdmin=!!data}catch{isAdmin=false}if(!isAdmin&&S.demo){S.demo=false;render()}cacheSave();renderSettings()}
-async function afterLoad(){checkAdmin();await recordOpen();await runRecurring();loadIngestLog()}
+async function afterLoad(){checkAdmin();renderPush();await recordOpen();await runRecurring();loadIngestLog()}
 
 /* ---------- alerts: paste ---------- */
 const sumMsg=r=>(r.added?'Added '+r.added+' purchase'+(r.added>1?'s':''):'No new purchases')+(r.dupes?' · '+r.dupes+' already in your ledger':'')+(r.skipped?' · '+r.skipped+' non-purchase alert'+(r.skipped>1?'s':'')+' skipped':'')+'.';
@@ -709,21 +711,39 @@ async function pushState(){
   if(Notification.permission==='denied')return 'blocked';
   try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();return sub?'on':'off'}catch{return 'off'}
 }
-async function renderPush(){const st=await pushState();pushOn=st;renderOnboard();
-  $('nEnable').hidden=st==='on'||st==='unsupported';
+// The subscription must exist on this device AND be saved on the server with the current key.
+// Re-checked every time the app opens, so a lost or outdated registration repairs itself.
+const sameKey=(a,b)=>{if(!a||!b)return false;a=new Uint8Array(a);if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true};
+async function ensureSub(create){
+  const reg=await navigator.serviceWorker.ready,key=b64u(CFG.vapidPublicKey);
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&!sameKey(sub.options&&sub.options.applicationServerKey,key)){await sub.unsubscribe().catch(()=>{});sub=null}
+  if(!sub&&create)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  if(sub&&uid){const j=sub.toJSON();const {error}=await sb.from('push_subscriptions').upsert({user_id:uid,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'user_id,endpoint'});if(error)throw error}
+  return sub;
+}
+let pushHealed=false;
+async function renderPush(){let st=await pushState();
+  if(!pushHealed&&uid&&CFG.vapidPublicKey&&Notification.permission==='granted'){pushHealed=true;try{await ensureSub(true);st=await pushState()}catch(e){console.error('push repair',e)}}
+  pushOn=st;renderOnboard();
+  $('nEnable').hidden=st==='on'||st==='unsupported';$('nTest').hidden=st!=='on';
   nStat(st==='on'?'Notifications are on for this device.':st==='blocked'?'Notifications are blocked for this site. Allow them in Chrome’s site settings, then reopen the app.':st==='unsupported'?'This browser can’t receive notifications. On Android use Chrome; on iPhone, add the app to your Home Screen first.':'Get alerts on this device even when the app is closed.')}
 $('nEnable').onclick=async()=>{
   try{
     if(!CFG.vapidPublicKey){nStat('Notifications aren’t configured yet (missing VAPID key in config.js).');return}
     const perm=await Notification.requestPermission();if(perm!=='granted'){renderPush();return}
-    const reg=await navigator.serviceWorker.ready;
-    const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapidPublicKey)});
-    const j=sub.toJSON();
-    const {error}=await sb.from('push_subscriptions').upsert({user_id:uid,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'user_id,endpoint'});
-    if(error)throw error;
-    await renderPush();nStat('Notifications are on for this device — a test notification is on its way.');ai('test_push',{}).catch(()=>{});
+    await ensureSub(true);await renderPush();nStat('Notifications are on for this device.');$('nTest').click();
   }catch(e){nStat('Couldn’t turn on notifications: '+(e&&e.message||'unknown error')+'.')}
 };
+$('nTest').onclick=async()=>{
+  const m=$('nTestMsg'),b=$('nTest');b.disabled=true;m.textContent='Sending…';
+  try{const sub=await ensureSub(true);const r=await ai('test_push',{endpoint:sub&&sub.endpoint});
+    const t=r.thisDevice;
+    m.textContent=t==='ok'?'Sent. It should appear within a few seconds. If it doesn’t, Android is hiding it: check the app’s notification settings, Do Not Disturb and battery restrictions.'
+      :t==='not_registered'?'This device isn’t registered yet. Close the app fully, reopen it and try again.'
+      :'The notification service refused this device (code '+t+'). Close the app fully and reopen it; it will register again automatically.';
+  }catch(e){m.textContent='Couldn’t send a test: '+(AI_MSG[e&&e.code]||e&&e.message||'unknown error')+'.'}
+  b.disabled=false};
 for(const [id,key] of [['nPurchase','purchase'],['nLimits','limits'],['nDaily','daily'],['nWeekly','weekly']])$(id).onchange=()=>{S.settings.notify={...S.settings.notify,[key]:$(id).checked};putSettings().catch(()=>status('Couldn’t save that setting.'))};
 $('nHour').onchange=()=>{S.settings.notify={...S.settings.notify,dailyHour:+$('nHour').value};putSettings().catch(()=>status('Couldn’t save that setting.'))};
 

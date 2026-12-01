@@ -69,22 +69,33 @@ export async function loadUser(userId: string) {
 }
 
 /** Send a notification to every device the user has subscribed. Removes dead subscriptions. */
+/** Push to every device the user has turned notifications on for. Returns how many accepted it. */
 export async function pushTo(userId: string, payload: { title: string; body: string; tag?: string; url?: string }) {
+  return (await pushAll(userId, payload)).filter((r) => r.ok).length;
+}
+
+/** Same as pushTo, but reports the push service's answer for each device. */
+export async function pushAll(userId: string, payload: { title: string; body: string; tag?: string; url?: string }) {
   const privateJWK = env('VAPID_PRIVATE_KEY');
-  if (!privateJWK) return 0;
+  if (!privateJWK) return [] as { endpoint: string; status: number; ok: boolean }[];
   const { data: subs } = await admin.from('push_subscriptions').select('*').eq('user_id', userId);
-  let sent = 0;
+  const out: { endpoint: string; status: number; ok: boolean }[] = [];
   for (const s of subs ?? []) {
+    let status = 0;
     try {
       const { endpoint, headers, body } = await buildPushHTTPRequest({
         privateJWK: JSON.parse(privateJWK),
         subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        message: { payload, adminContact: env('VAPID_CONTACT') || 'mailto:admin@example.com', options: { ttl: 3600 * 12, urgency: 'normal', topic: payload.tag?.slice(0, 32).replace(/[^A-Za-z0-9_-]/g, '') } },
+        message: { payload, adminContact: env('VAPID_CONTACT') || 'mailto:admin@example.com', options: { ttl: 3600 * 12, urgency: 'high', topic: payload.tag?.slice(0, 32).replace(/[^A-Za-z0-9_-]/g, '') } },
       });
       const res = await fetch(endpoint, { method: 'POST', headers, body });
-      if (res.status === 404 || res.status === 410) await admin.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', s.endpoint);
-      else if (res.ok) sent++;
+      status = res.status;
+      if (!res.ok) console.error('push rejected', status, (await res.text()).slice(0, 200));
+      // 404/410: the device unsubscribed. 403: the subscription was made with a different key.
+      // Either way it can never receive again; the app re-subscribes the next time it opens.
+      if (status === 404 || status === 410 || status === 403) await admin.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', s.endpoint);
     } catch (e) { console.error('push failed', e); }
+    out.push({ endpoint: s.endpoint, status, ok: status >= 200 && status < 300 });
   }
-  return sent;
+  return out;
 }

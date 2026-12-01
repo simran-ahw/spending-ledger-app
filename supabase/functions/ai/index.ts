@@ -1,5 +1,5 @@
 // Claude features for the signed-in user: read a receipt, read pasted alerts, coaching tips.
-import { claude, cors, json, userFrom, countAiCall, AI_DAILY_CAP, loadUser, pushTo, errorCode } from '../_shared/server.ts';
+import { claude, cors, json, userFrom, countAiCall, AI_DAILY_CAP, loadUser, pushTo, pushAll, errorCode } from '../_shared/server.ts';
 import { saveAlerts } from '../_shared/alerts.ts';
 import { localNow } from '../_shared/logic.js';
 
@@ -14,8 +14,9 @@ Deno.serve(async (req) => {
 
   try {
     if (body.task === 'test_push') {
-      const sent = await pushTo(user.id, { title: 'Notifications are on', body: 'You’ll get purchase, limit, daily and weekly alerts here.', tag: 'test', url: './#overview' });
-      return json({ sent });
+      const res = await pushAll(user.id, { title: 'Test notification', body: 'Notifications are working on this device.', tag: 'test', url: './#settings' });
+      const mine = typeof body.endpoint === 'string' ? res.find((r) => r.endpoint === body.endpoint) : undefined;
+      return json({ sent: res.filter((r) => r.ok).length, devices: res.length, thisDevice: mine ? (mine.ok ? 'ok' : mine.status || 'error') : 'not_registered' });
     }
     if ((await countAiCall(user.id)) > AI_DAILY_CAP) return json({ error: 'daily_cap' }, 429);
 
