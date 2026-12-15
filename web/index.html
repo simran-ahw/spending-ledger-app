@@ -239,7 +239,22 @@ pre,.scroll{overflow-x:auto}
     <h1 style="font-size:28px;margin-top:16px">Financial tracker</h1>
     <div id="gateSignin" hidden>
       <p class="muted" style="font-size:16px">Track every purchase automatically, see where your money goes, and build better habits.</p>
-      <button class="gbtn pri" id="googleBtn" type="button"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg>Continue with Google</button>
+      <form id="emailForm" novalidate style="text-align:start;margin-top:20px">
+        <label for="emailIn">Email</label>
+        <input type="email" id="emailIn" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+        <button class="gbtn pri" type="submit" id="emailBtn" style="margin-top:12px">Email me a sign-in code</button>
+      </form>
+      <form id="codeForm" novalidate hidden style="text-align:start;margin-top:20px">
+        <p style="margin:0 0 8px">We sent a code to <b id="codeTo"></b>. It may take a minute; check spam too.</p>
+        <label for="codeIn">Sign-in code</label>
+        <input type="text" id="codeIn" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="123456" required style="font-size:22px;letter-spacing:.2em">
+        <button class="gbtn pri" type="submit" id="codeBtn" style="margin-top:12px">Sign in</button>
+        <p style="display:flex;justify-content:center;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0"><button type="button" class="link" id="codeResend">Send a new code</button><button type="button" class="link" id="codeBack">Use a different email</button></p>
+      </form>
+      <p class="muted" style="margin:18px 0 0;font-size:13px">No password needed. Your email is only used to sign you in.</p>
+      <details style="margin-top:14px;text-align:center"><summary class="muted" style="cursor:pointer;font-size:13px">Other ways to sign in</summary>
+      <button class="gbtn" id="googleBtn" type="button"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg>Continue with Google</button>
+      </details>
       <p class="muted" id="gateMsg" style="margin-top:14px"></p>
     </div>
     <div id="gateSetup" hidden><p>This copy of the app isn't connected to its database yet. Fill in <code>config.js</code> (see the setup guide).</p></div>
@@ -649,6 +664,27 @@ async function connect(){
   const {data:{session}}=await sb.auth.getSession();
   if(session)start(session.user);else showGate('signin');
 }
+// Email sign-in with a one-time code: no Google account, no password, no link to open.
+let codeEmail='';
+const gateMsg=t=>$('gateMsg').textContent=t||'';
+async function sendCode(email){
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
+  if(error)throw error;
+}
+$('emailForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('emailIn').value.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){gateMsg('Enter a valid email address.');$('emailIn').focus();return}
+  const b=$('emailBtn');b.disabled=true;b.textContent='Sending…';gateMsg('');
+  try{await sendCode(email);codeEmail=email;$('codeTo').textContent=email;$('emailForm').hidden=true;$('codeForm').hidden=false;$('codeIn').value='';$('codeIn').focus()}
+  catch(err){gateMsg(/rate|seconds|limit/i.test(err.message)?'Too many codes requested. Wait a minute and try again.':'Couldn’t send the code: '+err.message)}
+  b.disabled=false;b.textContent='Email me a sign-in code'});
+$('codeForm').addEventListener('submit',async e=>{e.preventDefault();const token=$('codeIn').value.replace(/\D/g,'');
+  if(token.length<6){gateMsg('Enter the code from the email.');$('codeIn').focus();return}
+  const b=$('codeBtn');b.disabled=true;b.textContent='Signing in…';gateMsg('');
+  const {error}=await sb.auth.verifyOtp({email:codeEmail,token,type:'email'});
+  if(error){gateMsg(/expired|invalid/i.test(error.message)?'That code is wrong or has expired. Check it, or send a new one.':'Couldn’t sign in: '+error.message);b.disabled=false;b.textContent='Sign in';return}
+  b.disabled=false;b.textContent='Sign in'});
+$('codeResend').onclick=async()=>{try{await sendCode(codeEmail);gateMsg('New code sent.')}catch(err){gateMsg('Couldn’t send the code: '+err.message)}};
+$('codeBack').onclick=()=>{$('codeForm').hidden=true;$('emailForm').hidden=false;gateMsg('');$('emailIn').focus()};
 $('googleBtn').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('gateMsg').textContent='Sign-in didn’t start: '+error.message};
 $('signOut').onclick=()=>sb.auth.signOut();
 async function start(user){
